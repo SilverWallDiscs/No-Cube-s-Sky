@@ -2,7 +2,10 @@ package dev.silverwall.nocubessky;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.silverwall.nocubessky.core.SemanticVersion;
+import dev.silverwall.nocubessky.coordinates.CoordinateTransform;
+import dev.silverwall.nocubessky.coordinates.LocalSpacePosition;
 import dev.silverwall.nocubessky.coordinates.MinecraftBlockPosition;
+import dev.silverwall.nocubessky.coordinates.OriginManager;
 import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
 import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
@@ -67,6 +70,10 @@ public final class NoCubesSky implements ModInitializer {
                     return 1;
                 }))
                 .then(CommandManager.literal("worldgen").executes(context -> showWorldgen(context.getSource())))
+                .then(CommandManager.literal("origin")
+                        .executes(context -> showOriginConfiguration(context.getSource()))
+                        .then(CommandManager.literal("preview")
+                                .executes(context -> previewOriginRecenter(context.getSource()))))
                 .then(CommandManager.literal("universe")
                         .executes(context -> showUniverse(context.getSource()))
                         .then(CommandManager.literal("planet")
@@ -296,6 +303,80 @@ public final class NoCubesSky implements ModInitializer {
                 "Discovery journal | universe=" + universe.name()
                         + " | celestial-bodies=" + finalDiscoveredBodies + "/" + finalTotalBodies
                         + " | explored-regions=" + exploredRegions + "/" + finalTotalRegions
+        ), false);
+        return 1;
+    }
+
+
+    private static OriginManager createOriginManager(ServerWorld world) {
+        Universe universe = UniverseSavedData.get(world).universe();
+        CoordinateTransform transform = new CoordinateTransform(
+                universe.primaryPlanetUniversePosition(),
+                LocalSpacePosition.ZERO,
+                CoordinateTransform.DEFAULT_BLOCKS_PER_LIGHT_YEAR
+        );
+        return OriginManager.createDefault(transform);
+    }
+
+    private static int showOriginConfiguration(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        OriginManager manager = createOriginManager(player.getServerWorld());
+        source.sendFeedback(() -> Text.literal(
+                "Floating-origin framework | blocks-per-light-year="
+                        + CoordinateTransform.DEFAULT_BLOCKS_PER_LIGHT_YEAR
+                        + " | recenter-threshold=" + manager.recenterThresholdBlocks()
+                        + " blocks per axis | alignment-grid=" + manager.alignmentGridBlocks()
+                        + " blocks | logical-position-preserving=true"
+                        + " | world-repositioning=not-active"
+        ), false);
+        source.sendFeedback(() -> Text.literal(
+                "Use /ncs origin preview to calculate a safe coordinate-frame shift. "
+                        + "This diagnostic does not move entities, chunks or blocks."
+        ), false);
+        return 1;
+    }
+
+    private static int previewOriginRecenter(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        OriginManager manager = createOriginManager(player.getServerWorld());
+        LocalSpacePosition localPosition = new LocalSpacePosition(
+                player.getX(), player.getY(), player.getZ()
+        );
+        double maximumAxisOffset = localPosition.maximumAbsoluteComponent();
+        if (!manager.shouldRecenter(localPosition)) {
+            source.sendFeedback(() -> Text.literal(String.format(
+                    Locale.ROOT,
+                    "Origin preview | no shift required | local=(%.3f,%.3f,%.3f)"
+                            + " | max-axis-offset=%.3f/%.0f blocks",
+                    localPosition.x(), localPosition.y(), localPosition.z(),
+                    maximumAxisOffset, manager.recenterThresholdBlocks()
+            )), false);
+            return 1;
+        }
+
+        OriginManager.RecenterPlan plan = manager.previewRecenter(localPosition).orElseThrow();
+        UniversePosition preserved = plan.preservedUniversePosition();
+        source.sendFeedback(() -> Text.literal(String.format(
+                Locale.ROOT,
+                "Origin preview | shift=(%.3f,%.3f,%.3f) blocks"
+                        + " | new-local=(%.3f,%.3f,%.3f)"
+                        + " | preserved-universe=(%.12f,%.12f,%.12f) ly",
+                plan.localShift().x(), plan.localShift().y(), plan.localShift().z(),
+                plan.referenceAfter().x(), plan.referenceAfter().y(), plan.referenceAfter().z(),
+                preserved.xLightYears(), preserved.yLightYears(), preserved.zLightYears()
+        )), false);
+        source.sendFeedback(() -> Text.literal(
+                "Preview only: no entities, chunks, blocks, velocity, passengers or player state were moved."
         ), false);
         return 1;
     }

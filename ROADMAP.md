@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. En `0.9.0` se añade un diario persistente de descubrimientos por jugador/universo, con primer contacto con el planeta y registro automático de regiones visitadas. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. En `0.9.0` se añade un diario persistente de descubrimientos por jugador/universo, con primer contacto con el planeta y registro automático de regiones visitadas. En `0.10.0` se incorporan coordenadas locales continuas, transformaciones bidireccionales universo↔espacio local y previsualización matemática del origen flotante. El recentrado real del mundo y su sincronización multijugador siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -304,19 +304,21 @@ Crear prototipos aislados para:
 
 **Objetivo:** permitir desplazamientos grandes sin usar coordenadas gigantes de Minecraft.
 
-- [ ] Crear API de coordenadas universales.
-- [ ] Crear API de coordenadas locales.
-- [ ] Crear transformaciones entre ambos espacios.
-- [ ] Crear OriginManager.
-- [ ] Definir umbrales de recentrado.
-- [ ] Recentrar sin cambiar la ubicación universal.
+- [x] Crear API de coordenadas universales (UniversePosition).
+- [x] Crear API de coordenadas locales continuas en unidades de bloque (LocalSpacePosition).
+- [x] Crear transformaciones bidireccionales entre ambos espacios (CoordinateTransform).
+- [x] Crear OriginManager para planificar y aplicar cambios de marco local.
+- [x] Definir umbrales de recentrado y alineación a cuadrícula.
+- [x] Implementar cálculo y aplicación matemática de un marco recentrado preservando la ubicación universal lógica.
+- [ ] Aplicar el recentrado al mundo Minecraft sin alterar la ubicación universal.
 - [ ] Mantener posición, rotación, velocidad y estado de vuelo.
 - [ ] Sincronizar la transformación con todos los clientes.
 - [ ] Reposicionar de forma consistente entidades relevantes y naves.
 - [ ] Controlar proyectiles, pasajeros y objetos en movimiento.
 - [ ] Evitar rubberbanding, daño por caída y errores de colisión.
 - [ ] Registrar telemetría de precisión y transformaciones.
-- [ ] Crear pruebas de movimientos muy largos y repetidos.
+- [x] Crear pruebas unitarias de transformaciones a larga distancia, umbrales, alineación, preservación universal y planes de recentrado repetidos.
+- [ ] Crear pruebas de movimientos muy largos y repetidos dentro de Minecraft con el recentrado real activo.
 
 **Criterios de aceptación:**
 

@@ -2,6 +2,22 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.10.0] - 2026-12-21
+
+### Added
+- Added continuous local-space coordinates with fractional block precision.
+- Added bidirectional transforms between universe light-year positions and local block-space positions.
+- Added a default scale of 1,000,000,000,000 local blocks per light-year.
+- Added a pure-Java OriginManager with a 16,384-block per-axis threshold and 1,024-block alignment grid.
+- Added immutable recenter plans that translate the local frame while preserving the reference position's logical universe coordinates.
+- Added `/ncs origin` and `/ncs origin preview` diagnostics.
+- Added tests for long-distance coordinate round trips, AU-to-local scale, recenter threshold, aligned translations, logical-position preservation and stale-plan rejection.
+- Extended CI packaged-JAR checks for the coordinate transform and origin manager.
+
+### Notes
+- The recenter preview is mathematical only. It does not move Minecraft blocks, chunks, entities, players or network clients.
+- Live server-side recentering, entity-state preservation, client synchronization and multiplayer validation remain future work in Fase 4.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

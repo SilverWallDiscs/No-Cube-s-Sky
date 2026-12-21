@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.9.0** — minor release adding per-player, per-universe discovery and exploration records, automatic first-contact/region tracking, and the `/ncs universe discoveries` journal command. Manual save/reload, two-player isolation and dedicated-server validation remain pending.
+**0.10.0** — minor release adding continuous local-space coordinates, bidirectional universe/local transforms, and mathematical floating-origin recenter planning with diagnostics. Live world repositioning and client synchronization remain pending.
 
 ## Release checklist
 
