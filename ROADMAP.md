@@ -208,16 +208,18 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 
 **Objetivo:** tener un mod instalable y una cadena de compilación reproducible.
 
-- [ ] Crear proyecto Fabric con la plantilla adecuada para la versión.
-- [ ] Configurar Gradle, Loom y repositorios.
-- [ ] Crear entrypoints de cliente y servidor.
-- [ ] Registrar metadata y recursos.
-- [ ] Crear paquetes separados para core, universe, planet, worldgen, space, network, client y data.
-- [ ] Añadir GitHub Actions para compilar en push y pull request.
-- [ ] Publicar JAR de desarrollo/CI como artifact.
-- [ ] Añadir validación de recursos y metadata.
-- [ ] Añadir pruebas unitarias para lógica independiente de Minecraft.
-- [ ] Documentar cómo compilar, instalar y probar.
+**Progreso de implementación:** código y configuración inicial añadidos en la versión `0.1.0`. El JAR y el estado de CI solo se considerarán verificados después de completar la primera ejecución del workflow. Las pruebas de arranque dentro del cliente y del servidor dedicado siguen pendientes.
+
+- [x] Crear proyecto Fabric para Minecraft 1.20.1.
+- [x] Configurar Gradle 8.7, Loom 1.6.12 y repositorios.
+- [x] Crear entrypoints común, cliente y servidor dedicado.
+- [x] Registrar metadata, nombre, licencia, entrypoints y dependencias.
+- [x] Crear estructura inicial de paquetes y separar código común del cliente.
+- [x] Añadir GitHub Actions para compilar y probar en push, pull request y ejecución manual.
+- [ ] Publicar JAR de CI como artifact (pendiente de la primera ejecución aprobada).
+- [x] Añadir verificación de metadata y formato SemVer.
+- [x] Añadir pruebas unitarias del parser/ordenador MAJOR.MINOR.PATCH.
+- [x] Documentar build, instalación, smoke test y política de versionado.
 
 **Criterios de aceptación:**
 

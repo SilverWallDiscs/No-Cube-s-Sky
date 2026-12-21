@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "no-cubes-sky",
+  "version": "${version}",
+  "name": "No Cube's Sky",
+  "description": "A procedural flat-planet universe for Minecraft: Java Edition.",
+  "authors": ["SilverWallDiscs"],
+  "contact": {
+    "homepage": "https://github.com/SilverWallDiscs/No-Cube-s-Sky",
+    "sources": "https://github.com/SilverWallDiscs/No-Cube-s-Sky"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.silverwall.nocubessky.NoCubesSky"],
+    "client": ["dev.silverwall.nocubessky.client.NoCubesSkyClient"],
+    "server": ["dev.silverwall.nocubessky.server.NoCubesSkyServer"]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.22",
+    "minecraft": "1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

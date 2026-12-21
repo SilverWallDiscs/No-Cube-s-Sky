@@ -1,0 +1,79 @@
+plugins {
+    id "fabric-loom" version "${loom_version}"
+}
+version = project.mod_version
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+
+repositories {
+    maven { name = "Fabric"; url = "https://maven.fabricmc.net/" }
+    mavenCentral()
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+}
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        "no-cubes-sky" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 17
+}
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+}
+tasks.register("verifyModMetadata") {
+    group = "verification"
+    description = "Validates mod metadata and MAJOR.MINOR.PATCH version."
+    inputs.file("src/main/resources/fabric.mod.json")
+    doLast {
+        def metadataFile = file("src/main/resources/fabric.mod.json")
+        def metadata = new groovy.json.JsonSlurper().parse(metadataFile)
+        def semanticVersion = project.mod_version.toString()
+        if (!(semanticVersion ==~ /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/)) {
+            throw new GradleException("mod_version must use MAJOR.MINOR.PATCH (received: ${semanticVersion})")
+        }
+        if (metadata.id != "no-cubes-sky") throw new GradleException("Unexpected mod id: ${metadata.id}")
+        if (metadata.version != "${version}") throw new GradleException("fabric.mod.json must use the ${version} expansion token.")
+        if (metadata.name != "No Cube's Sky") throw new GradleException("Unexpected mod name: ${metadata.name}")
+        if (!metadata.entrypoints?.main || !metadata.entrypoints?.client || !metadata.entrypoints?.server) {
+            throw new GradleException("main, client and server entrypoints must all be declared.")
+        }
+        if (metadata.depends?.minecraft != project.minecraft_version) {
+            throw new GradleException("Minecraft dependency must match ${project.minecraft_version}.")
+        }
+        logger.lifecycle("Metadata valid: ${metadata.name} ${semanticVersion} for Minecraft ${project.minecraft_version}")
+    }
+}
+tasks.named("check") {
+    dependsOn(tasks.named("verifyModMetadata"))
+}
+jar {
+    from("LICENSE") {
+        rename { "${it}_no-cubes-sky" }
+    }
+    manifest {
+        attributes("Implementation-Title": "No Cube's Sky", "Implementation-Version": project.version)
+    }
+}
