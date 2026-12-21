@@ -146,7 +146,7 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 |---|---|---|
 | **Valkyrien Skies 2** | Su documentación identifica 1.20.1 como versión principal y publica soporte Fabric y Forge | Estudiar e integrar detrás de un adaptador para prototipos de física de naves. No será dueño de las coordenadas universales, el streaming ni el guardado planetario |
 | **Eureka! Ships!** | Tiene releases 1.20.1 para Fabric y Forge; es un addon de VS2 y su propia ficha advierte que sigue en alpha | Referencia/prototipo opcional de nave construida con bloques. No será dependencia obligatoria ni base de la navegación entre galaxias |
-| **Gravity API / GravityChanger** | La API Fabric declara compatibilidad 1.20–1.20.1 | Puede servir para estudiar orientación de gravedad en seis ejes. **No implementa gravedad radial continua**; la gravedad planetaria real seguirá siendo un subsistema propio |
+| **Gravity API / GravityChanger** | La API Fabric declara compatibilidad 1.20–1.20.1 | No es necesaria para el diseño principal, porque todos los planetas usan gravedad vertical. Solo se evaluará para mecánicas opcionales y aisladas |
 | **Cardinal Components API** | Tiene publicación Fabric para 1.20–1.20.1 | Candidata para datos adjuntos y sincronizados; no usarla para reemplazar el formato de guardado universal |
 | **TerraBlender** | Disponible para Fabric y Forge en la familia 1.20.x | Útil si necesitamos registrar/mezclar biomas. No reemplaza nuestro PlanetChunkGenerator ni resuelve topología, caras o bordes |
 | **Terralith** | Datapack/mod de worldgen con soporte 1.20.1 | Referencia de diseño o recurso de pruebas, no generador base: el terreno del universo debe ser propio |
