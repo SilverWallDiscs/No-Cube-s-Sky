@@ -88,66 +88,78 @@ No se prometerá altura infinita. Se buscará un rango amplio y viable, sin romp
 
 ---
 
-## 3. Stack técnico inicial y política de dependencias
+## 3. Stack técnico elegido y política de dependencias
 
-El repositorio estaba vacío, por lo que no existía una versión que pudiera confirmarse leyendo sus archivos. Como punto de partida recomendado, se propone:
+**Decisión de versión:** No Cube's Sky se desarrollará para **Minecraft Java 1.20.1 + Fabric + Java 17**. Se descarta 26.4 como versión objetivo del proyecto. La elección de 1.20.1 responde a la disponibilidad y madurez de APIs y mods importantes para experimentar con física de naves y sistemas espaciales.
 
-| Elemento | Propuesta inicial |
+El repositorio comenzó vacío y todavía no contiene código ni configuración de build. Esta es la decisión técnica de partida; los números exactos de Loader, Loom y Gradle se fijarán al crear la plantilla y se comprobarán mediante una build limpia.
+
+| Elemento | Decisión |
 |---|---|
-| Minecraft Java | 26.4.1 |
-| Loader | Fabric |
-| Java | 25 |
-| Fabric Loader | 0.20.1, sujeto a verificación para el parche exacto |
-| Fabric Loom | 1.19, sujeto a la plantilla vigente |
-| Gradle | 9.8, sujeto a la plantilla vigente |
-| API principal | Fabric API compatible con la versión exacta |
+| Minecraft Java | **1.20.1** |
+| Loader | **Fabric** |
+| Java | **17** |
+| Fabric API | **0.92.13+1.20.1** como versión inicial verificada; actualizar solo con pruebas |
+| Fabric Loader | Última versión estable compatible con Minecraft 1.20.1, fijada en Gradle |
+| Fabric Loom | Versión estable compatible con 1.20.1 y Java 17 |
+| Gradle | Wrapper compatible con la versión elegida de Loom |
+| Mappings | Yarn para 1.20.1, con versión exacta fijada |
 | Lenguaje | Java |
-| Mappings | los nombres oficiales disponibles para la versión seleccionada |
 
-Esta propuesta no se considerará contrato hasta completar la Fase 0. La documentación de Fabric para 26.4 señala Loom 1.19, Gradle 9.8 y Fabric Loader 0.20.1 como referencias de ese lanzamiento. La versión exacta de Minecraft y cada dependencia se volverán a verificar antes de crear el proyecto.
+### ¿Por qué Fabric y no Forge?
+
+Valkyrien Skies 2 y Eureka! Ships publican compatibilidad con 1.20.1 tanto para Fabric como para Forge. Fabric también dispone de Gravity API para 1.20.1 y Cardinal Components API, y es una ruta de desarrollo coherente con los proyectos Fabric anteriores del autor. No necesitamos Create como dependencia del núcleo del universo.
+
+Forge 1.20.1 tiene una oferta más amplia en algunas áreas —por ejemplo, Create 6 para 1.20.1 se distribuye para Forge/NeoForge—, pero esa ventaja no justifica cambiar de loader en esta etapa porque las integraciones clave para el prototipo espacial también existen en Fabric. Si una dependencia crítica futura solo existe para Forge, se evaluará con un prototipo y una decisión ADR; no se cambiará el loader de forma improvisada.
 
 ### 3.1 APIs y librerías que se deben evaluar
 
-La regla será aprovechar las APIs existentes antes de escribir sistemas duplicados, pero no añadir dependencias por popularidad. Cada dependencia deberá justificar su función, compatibilidad, licencia, mantenimiento, coste de rendimiento y comportamiento en servidor.
+La regla será aprovechar APIs existentes antes de escribir sistemas duplicados. Ninguna librería de terceros será requisito del núcleo hasta demostrar que resuelve una necesidad concreta y que no compromete la persistencia, la generación o el servidor dedicado.
 
 | Tecnología | Posible uso | Decisión inicial |
 |---|---|---|
-| Fabric API | Eventos, networking, registro, hooks e integración con Minecraft | Base del proyecto si se mantiene Fabric |
-| Fabric Loader / Fabric Loom | Carga del mod y entorno de desarrollo | Base del proyecto |
+| Fabric API | Eventos, networking, registro, hooks e integración con Minecraft | Base del proyecto |
 | Minecraft vanilla APIs | Generación de chunks, registries, guardado, entidades, datos y paquetes | Preferirlas cuando sean suficientes |
-| Mixins | Intervenir en partes internas del motor que no tengan un hook público | Usar solo cuando sea imprescindible, documentando cada punto |
-| Cardinal Components API | Datos persistentes/sincronizados adjuntos a jugadores, mundos u objetos | Candidata opcional; comprobar si las APIs vanilla cubren cada caso |
-| Fabric Rendering API | Renderizado custom y compatibilidad con optimizaciones gráficas | Investigar primero para cielo, estrellas y objetos celestes |
-| JOML y utilidades ya incluidas por Minecraft | Vectores, matrices y transformaciones | Reutilizar dependencias del juego; evitar duplicarlas |
-| Bibliotecas de configuración | Configuración de cliente/servidor | Elegir solo si ahorra código real y soporta la versión |
-| Bibliotecas de animación | Animación de naves, fauna y entidades | Evaluar cuando existan modelos y entidades reales |
-| Sodium / Iris | Compatibilidad con renderizado optimizado y shaders | Matriz de pruebas, nunca requisito para jugar |
-| Herramientas de profiling | Medición de ticks, memoria, generación y renderizado | Usar durante desarrollo y CI cuando sea posible |
+| Mixins | Intervenir en partes internas del motor que no tengan hook público | Solo imprescindibles, documentados y probados |
+| Cardinal Components API | Datos persistentes/sincronizados adjuntos a jugadores, mundos u objetos | Candidata opcional para Fabric 1.20.1; comparar primero con datos vanilla |
+| Fabric Rendering API | Cielo, estrellas, planetas distantes y efectos de cliente | Investigar primero |
+| JOML y utilidades incluidas por Minecraft | Vectores, matrices y transformaciones | Reutilizar las dependencias existentes |
+| Bibliotecas de configuración | Configuración de cliente/servidor | Elegir solo si ahorran código real |
+| Bibliotecas de animación | Naves, fauna y entidades | Evaluar cuando existan modelos reales |
+| Sodium / Iris | Compatibilidad de renderizado optimizado y shaders | Solo matriz de pruebas; nunca requisito para jugar |
+| Herramientas de profiling | Medir ticks, memoria, generación y renderizado | Usar durante desarrollo y CI |
 
-### 3.2 Mods existentes que pueden servir de referencia
+### 3.2 Mods y APIs existentes: compatibilidad y límites reales
 
-No se asumirán como dependencias obligatorias. Se debe verificar la versión compatible antes de cada integración.
+Estas herramientas son candidatas para acelerar partes concretas. **No hacen por sí solas un universo continuo ni reemplazan el trabajo del motor propio.**
 
-- **CubicChunks:** referencia conceptual para estudiar alturas y secciones verticales. La publicación consultada se orienta a versiones antiguas y Forge; no se debe asumir que sirve como base para un proyecto Fabric moderno.
-- **Valkyrien Skies:** referencia para física y entidades/naves móviles. La compatibilidad pública consultada llega a versiones anteriores a la versión objetivo propuesta; no será un requisito del núcleo.
-- **GravityChanger / Gravity API:** referencia para estudiar cambios de orientación de gravedad. Cambiar entre seis ejes no resuelve por sí solo una gravedad radial y continua de planeta esférico.
-- **Cardinal Components API:** candidata real para datos adjuntos; existe una publicación que declara compatibilidad con Minecraft 26.4.
-- **Fabric API:** base natural para el proyecto Fabric y sus hooks, networking y renderizado.
+| Proyecto | Compatibilidad relevante | Cómo lo usaremos |
+|---|---|---|
+| **Valkyrien Skies 2** | Su documentación identifica 1.20.1 como versión principal y publica soporte Fabric y Forge | Estudiar e integrar detrás de un adaptador para prototipos de física de naves. No será dueño de las coordenadas universales, el streaming ni el guardado planetario |
+| **Eureka! Ships!** | Tiene releases 1.20.1 para Fabric y Forge; es un addon de VS2 y su propia ficha advierte que sigue en alpha | Referencia/prototipo opcional de nave construida con bloques. No será dependencia obligatoria ni base de la navegación entre galaxias |
+| **Gravity API / GravityChanger** | La API Fabric declara compatibilidad 1.20–1.20.1 | Puede servir para estudiar orientación de gravedad en seis ejes. **No implementa gravedad radial continua**; la gravedad planetaria real seguirá siendo un subsistema propio |
+| **Cardinal Components API** | Tiene publicación Fabric para 1.20–1.20.1 | Candidata para datos adjuntos y sincronizados; no usarla para reemplazar el formato de guardado universal |
+| **TerraBlender** | Disponible para Fabric y Forge en la familia 1.20.x | Útil si necesitamos registrar/mezclar biomas. No reemplaza nuestro PlanetChunkGenerator ni resuelve topología, caras o bordes |
+| **Terralith** | Datapack/mod de worldgen con soporte 1.20.1 | Referencia de diseño o recurso de pruebas, no generador base: el terreno del universo debe ser propio |
+| **Create** | Create 6 para 1.20.1 se distribuye para Forge/NeoForge, no como base Fabric | No es necesario para el núcleo. Solo reabrir la decisión de loader si aparece una integración imprescindible |
 
-Si una dependencia no está publicada para la versión exacta de Minecraft, no se forzará con un JAR de otra versión. Se buscará una alternativa, se implementará una capa propia o se pospondrá la integración.
+**CubicChunks:** se conserva como referencia histórica para investigar límites verticales y secciones de chunks. No se considera una dependencia compatible con nuestro stack 1.20.1 Fabric hasta encontrar y probar un release que lo demuestre.
+
+**Regla de integración:** todas las dependencias opcionales deben aislarse tras interfaces/adaptadores en `compat/`. El núcleo debe arrancar y conservar un mundo funcional sin Valkyrien Skies, Eureka, Gravity API, Cardinal Components o TerraBlender instalados.
 
 ### 3.3 Política de dependencias
 
 - [ ] Preferir API oficial de Minecraft/Fabric antes de añadir otra librería.
-- [ ] No depender de un mod de contenido para que el núcleo del universo funcione.
 - [ ] Mantener opcionales las integraciones con mods de terceros.
 - [ ] No distribuir bibliotecas sin comprobar sus licencias.
 - [ ] Fijar versiones reproducibles; evitar rangos flotantes.
 - [ ] Probar dependencias tanto en cliente como en servidor dedicado.
-- [ ] Aislar las integraciones detrás de interfaces/adaptadores.
+- [ ] Aislar integraciones tras interfaces/adaptadores.
 - [ ] Documentar qué funcionalidades se desactivan si una integración opcional no está instalada.
 - [ ] No copiar código de otros proyectos sin revisar licencia y atribución.
 - [ ] No sacrificar estabilidad del mundo por incorporar una API experimental.
+- [ ] No forzar JARs compilados para otra versión o loader.
+- [ ] Mantener una matriz de compatibilidad con versión exacta, loader, dependencias y resultado de prueba.
 
 ---
 
@@ -157,10 +169,10 @@ Si una dependencia no está publicada para la versión exacta de Minecraft, no s
 
 **Objetivo:** cerrar las decisiones que condicionan toda la arquitectura.
 
-- [ ] Confirmar versión objetivo de Minecraft.
-- [ ] Confirmar Fabric u otro loader.
-- [ ] Confirmar versión de Java y toolchain.
-- [ ] Confirmar mappings y configuración de Gradle.
+- [x] Fijar Minecraft Java 1.20.1 como versión objetivo.
+- [x] Fijar Fabric como loader.
+- [x] Fijar Java 17.
+- [ ] Crear la plantilla con versiones exactas de Fabric Loader, Loom, Gradle y Yarn, y comprobar una build limpia.
 - [ ] Definir si el universo se alojará en el Overworld o en una única dimensión propia.
 - [ ] Confirmar que nunca habrá cambio de dimensión al viajar entre planetas.
 - [ ] Decidir el primer tipo de superficie: cuadrado con wrap-around o seis caras conectadas.
@@ -177,7 +189,7 @@ Si una dependencia no está publicada para la versión exacta de Minecraft, no s
 **Criterios de aceptación:**
 
 - Existe una especificación de arquitectura versionada.
-- Stack y versiones exactas fijados.
+- Minecraft 1.20.1, Fabric y Java 17 quedan fijados; Loader, Loom, Gradle y Yarn tienen versiones exactas fijadas en los archivos del proyecto.
 - La topología inicial está elegida explícitamente.
 - Se conoce qué puntos necesitan API pública y cuáles pueden requerir Mixin.
 - No se inicia una reescritura masiva sin prototipos de viabilidad.
@@ -813,18 +825,23 @@ El código de generación, persistencia y simulación no debe depender de clases
 
 ## 8. Referencias técnicas iniciales
 
-Estas referencias son puntos de partida para investigar; no sustituyen la verificación de compatibilidad con la versión exacta del proyecto.
+Referencias verificadas para la decisión de stack del **21 de diciembre de 2026**. Antes de añadir una dependencia, se debe revisar su changelog, licencia, loader y versión exacta.
 
-- Fabric para Minecraft 26.4: https://fabricmc.net/2026/12/08/264.html
-- Fabric API: https://modrinth.com/mod/fabric-api
-- Cardinal Components API: https://modrinth.com/mod/cardinal-components-api
-- Valkyrien Skies: https://modrinth.com/mod/valkyrien-skies/
-- GravityChanger (referencia de gravedad por ejes): https://github.com/Fusion-Flux/Gravity-Api
-- CubicChunks: https://modrinth.com/project/cubicchunks
+- Fabric API 0.92.13+1.20.1: https://modrinth.com/mod/fabric-api/version/0.92.13%2B1.20.1
+- Cardinal Components API 5.x (Fabric 1.20–1.20.1): https://modrinth.com/mod/cardinal-components-api
+- Valkyrien Skies — FAQ y versión principal 1.20.1: https://valkyrienskies.org/wiki/FAQ
+- Valkyrien Skies — lista de mods/addons y loaders soportados: https://valkyrienskies.org/mods
+- Eureka! Ships! — releases para Fabric y Forge 1.20.1; revisar aviso alpha: https://modrinth.com/mod/eureka/
+- Gravity API — Fabric/Quilt 1.20–1.20.1: https://modrinth.com/project/gravity-api
+- Código y documentación de Gravity API para la rama 1.20.1: https://github.com/Fusion-Flux/Gravity-Api/tree/1.20.1
+- TerraBlender — biblioteca de integración de biomas: https://modrinth.com/mod/TerraBlender
+- Terralith — worldgen de referencia: https://modrinth.com/datapack/terralith
+- Create — compatibilidad de 1.20.1 Forge/NeoForge: https://modrinth.com/mod/create/
+- CubicChunks — referencia para investigar, no dependencia aprobada: https://modrinth.com/project/cubicchunks
 
-**Revisión de compatibilidad inicial:** 21 de diciembre de 2026. Volver a consultar versiones, licencias, mantenimiento y APIs antes de añadir cualquier dependencia.
+**Aclaración sobre gravedad:** las APIs existentes revisadas para Fabric 1.20.1 ofrecen cambios de orientación sobre ejes. No prueban que exista una solución lista para gravedad radial en una esfera. No Cube's Sky debe diseñar y probar su propia capa de gravedad planetaria.
 
----
+**Aclaración sobre worldgen:** bibliotecas como TerraBlender ayudan con la integración de biomas, pero no sustituyen el generador planetario, el sistema de caras cuadradas, el almacenamiento por planeta o el streaming universal.
 
 ## 9. Definición de éxito del proyecto
 
