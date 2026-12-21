@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.15.0** (MAJOR.MINOR.PATCH)
+- Version: **0.16.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.15.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.16.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -100,6 +100,8 @@ Commands:
 - `/ncs storage` — inspect the persisted logical planet-chunk manifest; reports registered primary-planet chunks and manifest revision.
 - `/ncs storage register` — register the current Overworld chunk's logical identity for the primary planet.
 - `/ncs storage unregister` — remove the current chunk's logical identity from the manifest.
+- `/ncs storage snapshot` — serialize the currently loaded Overworld chunk with Minecraft's native `ChunkSerializer` and save a checksummed archive copy keyed by universe/planet/chunk identity.
+- `/ncs storage verify` — load the current chunk's archive file and verify its identity, size and SHA-256 checksum.
 
 The current prototype still contains one galaxy, one star system and one planet. In 0.9.0, the server automatically records first contact with the active square planet and the first visit to each registered 64×64 surface region. Records are scoped by player UUID and universe UUID, saved in a separate Overworld PersistentState, and keep their original discovery timestamps. Tracking only runs in the Overworld when the native square-planet generator is active; Nether/End travel and worlds using another generator do not add discoveries.
 
@@ -154,3 +156,16 @@ The Overworld PersistentState now stores a universe-scoped inventory of logical 
 Temporary Minecraft chunk slots are deliberately not saved in this manifest. They must be reassigned at runtime. The in-memory slot mapping introduced in 0.14.0 and this persistent logical manifest are separate layers.
 
 **Still not implemented:** per-planet chunk payload serialization, block entities, POI, lighting, heightmaps, entities in unloaded chunks, journaled writes, crash recovery or actual chunk remapping.
+
+
+## Compressed planet-chunk payload snapshots (0.16.0)
+
+Version 0.16.0 adds a separate archive for compressed native chunk NBT. Run `/ncs storage snapshot` while standing in a loaded Overworld chunk to capture that chunk on the server thread. Minecraft's `ChunkSerializer` produces the NBT payload; the mod writes it outside the vanilla region directory under:
+
+```
+<world-save>/no-cubes-sky/planet-chunks/<universe-uuid>/<planet-uuid>/<chunk-x>_<chunk-z>.ncp
+```
+
+Each archive has a versioned binary envelope containing universe/planet/logical-chunk identity, original Minecraft chunk coordinates, capture time, payload length and SHA-256. Writes use a unique temporary file, force the file contents, and atomically replace the destination where the filesystem supports atomic moves. `/ncs storage verify` checks the full file and checksum.
+
+This is an **archive snapshot**, not a replacement chunk provider. It does not intercept normal chunk saves, load the archived payload back into Minecraft, remap live chunks or merge archive data into vanilla region files. POI data and entity-region storage are separate from the serialized chunk NBT and are not captured. Take snapshots manually, one loaded chunk at a time.

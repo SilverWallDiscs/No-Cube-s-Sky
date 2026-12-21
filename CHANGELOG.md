@@ -2,6 +2,22 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.16.0] - 2026-12-21
+
+### Added
+- Added a versioned disk archive for compressed native chunk-NBT snapshots, keyed by universe UUID, planet UUID and logical chunk X/Z.
+- Added server-thread capture of already-loaded Overworld chunks through Minecraft's ChunkSerializer without requesting new chunk loads.
+- Added SHA-256 payload validation, strict identity/length/version checks and rejection of truncated or trailing data.
+- Added temporary-file writes, file force and atomic replacement where supported to protect existing snapshots from partial writes.
+- Added /ncs storage snapshot to archive the current loaded chunk and register its logical identity in the persistent manifest after a successful write.
+- Added /ncs storage verify to read the current chunk archive and verify its identity and checksum.
+- Added automated tests for round trips, identity isolation, overwrite behavior, checksum corruption, truncation, argument bounds and deletion.
+- Extended CI packaged-JAR verification for the payload store, storage receipt and server-world capture adapter.
+
+### Notes
+- This is a manually requested archive snapshot, not a live chunk storage backend. It does not replace normal region saves or reload archived chunk data into Minecraft. POI and separately stored entity-region data remain excluded; automatic chunk lifecycle integration, crash-recovery journaling and live remapping are pending.
+
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

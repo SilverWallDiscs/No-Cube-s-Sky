@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, y manifiesto persistente de chunks lógicos con comandos de registro en `0.15.0`. La serialización del payload completo de chunks, remapeo de regiones vanilla, journal de escritura, recuperación ante fallos y recentrado físico siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; verificaciones manuales del juego y servidor dedicado siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, recuperación completa y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -929,3 +929,21 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Implementar remapeo físico con rollback y sincronización multijugador.
 
 **Límite de 0.15.0:** el manifiesto guarda metadatos de identidad, no terreno ni datos de chunk. Los comandos registran la identidad del chunk actual, pero no modifican el chunk vanilla.
+
+
+### Fase 4 — Archivo de snapshots NBT de chunks (0.16.0)
+
+- [x] Capturar en el hilo del servidor un chunk Overworld que ya esté cargado, sin forzar una carga.
+- [x] Utilizar el serializador nativo de Minecraft para obtener el NBT del chunk.
+- [x] Guardar una copia comprimida fuera de los archivos de región vanilla, direccionada por universo/planeta/chunk.
+- [x] Añadir un sobre binario versionado con identidad, coordenadas de origen, timestamp, longitud y SHA-256.
+- [x] Escribir mediante archivo temporal, forzar el contenido y reemplazar atómicamente cuando el sistema lo permite.
+- [x] Añadir /ncs storage snapshot y /ncs storage verify.
+- [x] Añadir pruebas de round-trip, separación de identidad, reemplazo, integridad, truncamiento y límites.
+- [ ] Capturar y almacenar POI y datos de entidades de los archivos entity-region por separado.
+- [ ] Añadir un journal persistente que coordine snapshot, manifiesto y recuperación ante fallos entre varios archivos.
+- [ ] Integrar capturas incrementales con el ciclo real de guardado/descarga de chunks.
+- [ ] Implementar carga/restauración controlada de snapshots y validación contra versiones de datos.
+- [ ] Implementar remapeo físico, rollback y sincronización multijugador.
+
+**Límite de 0.16.0:** el archivo guarda una copia NBT comprimida del chunk actual; no cambia el chunk activo ni sustituye el almacenamiento vanilla. POI y los datos de entidades viven en almacenes separados y quedan fuera de este snapshot.

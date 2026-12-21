@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.15.0** — minor release adding a universe-scoped, Overworld-persisted manifest of logical planet chunk identities and in-game register/status commands. Chunk payload serialization, vanilla region-file integration, crash recovery and live remapping remain pending.
+**0.16.0** — minor release adding manually captured, checksummed compressed chunk-NBT archive snapshots keyed by universe/planet/chunk identity. Automatic chunk lifecycle integration, POI/entity-region capture, archive reload, crash-recovery journaling and live remapping remain pending.
 
 ## Release checklist
 

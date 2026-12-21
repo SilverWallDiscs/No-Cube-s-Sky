@@ -523,7 +523,7 @@ public final class NoCubesSky implements ModInitializer {
                         + " | chunks=" + manifest.countForPlanet(planet.id())
                         + " | all-planets=" + manifest.chunks().size()
                         + " | revision=" + manifest.revision()
-                        + " | persisted=true | chunk-payload-storage=not-active"
+                        + " | persisted=true | payload-archive=manual-snapshot"
         ), false);
         return 1;
     }
