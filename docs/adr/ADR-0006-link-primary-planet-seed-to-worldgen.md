@@ -1,6 +1,6 @@
 # ADR-0006: Link the persistent primary-planet seed to native world generation
 
-- Status: Implemented in code; in-game migration and persistence validation pending
+- Status: Implemented; pure-Java migration rules covered by unit tests; in-game persistence validation pending
 - Date: 2026-12-21
 - Version introduced: 0.7.0
 
@@ -17,7 +17,7 @@ Treat the active native generator's configured seed as the primary planet's curr
 - SquarePlanetChunkGenerator.getPlanetSeed() exposes the exact seed used by its PeriodicPlanetBiomeSource.
 - New Universe catalogues store that exact seed in primaryPlanet().seed().
 - UniverseSavedData uses PersistentState data version 2 and universe schema version 2.
-- Version-1 catalogues migrate their primary planet seed to the currently configured generator seed, preserving universe and planet UUIDs.
+- Version-1 catalogues migrate their primary planet seed to the currently configured generator seed, preserving universe and planet UUIDs. The migration rule is isolated in the pure-Java `UniverseMigration` class so version compatibility can be unit-tested without putting Minecraft's NBT classes on the test compile classpath.
 - Version-2 catalogues are not silently rewritten if the generator seed disagrees. The mod logs a warning and /ncs worldgen plus /ncs universe planet expose the mismatch.
 
 When running a world without the native square-planet generator, the catalogue retains the deterministic fallback derived from the world seed.
@@ -28,4 +28,5 @@ When running a world without the native square-planet generator, the catalogue r
 - The migration does not alter the generator seed or rewrite generated chunks, avoiding an automatic terrain seam on upgrade from 0.6.0.
 - The current world preset still contains one configured prototype seed. Per-save/per-planet seed allocation and dynamic generator switching are not implemented yet.
 - The catalogue can now serve as a stable data contract for future planet selection and storage.
-- Manual tests must still confirm migration, save/reload stability, fresh chunk generation and dedicated-server behavior.
+- Unit tests cover data-version/schema decisions, seed migration, stable identity preservation and mismatch handling.
+- Manual tests must still confirm the real NBT serialization path, migration, save/reload stability, fresh chunk generation and dedicated-server behavior.

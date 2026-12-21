@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.7.0** — minor release linking the persisted primary-planet seed to the exact seed configured by the native square-planet generator, adding a version-1-to-version-2 catalogue migration and seed-consistency diagnostics. Manual save/reload and dedicated-server validation remain pending.
+**0.7.1** — patch release fixing the test compilation issue in the 0.7.0 seed-link/migration work by extracting migration rules into a pure-Java helper. The migration and seed-consistency code is now covered by unit tests; manual save/reload and dedicated-server validation remain pending.
 
 ## Release checklist
 

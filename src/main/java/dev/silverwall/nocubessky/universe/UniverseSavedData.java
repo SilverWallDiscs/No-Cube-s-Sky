@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 public final class UniverseSavedData extends PersistentState {
     private static final String STORAGE_KEY = "no_cubes_sky_universe";
-    private static final int DATA_VERSION = 2;
+    private static final int DATA_VERSION = UniverseMigration.CURRENT_DATA_VERSION;
 
     private final Universe universe;
 
@@ -85,10 +85,6 @@ public final class UniverseSavedData extends PersistentState {
 
     static UniverseSavedData fromNbt(NbtCompound nbt, long activePlanetSeed) {
         int dataVersion = nbt.getInt("data_version");
-        if (dataVersion < 1 || dataVersion > DATA_VERSION) {
-            throw new IllegalStateException("Unsupported No Cube's Sky universe data version: " + dataVersion);
-        }
-
         List<Universe.Galaxy> galaxies = new ArrayList<>();
         NbtList galaxyList = nbt.getList("galaxies", NbtElement.COMPOUND_TYPE);
         for (int index = 0; index < galaxyList.size(); index++) {
@@ -102,17 +98,15 @@ public final class UniverseSavedData extends PersistentState {
                 galaxies
         );
 
-        // Version 1 stored a derived prototype seed that was not necessarily
-        // the seed used by the native preset. Rebind it once to the generator's
-        // existing seed so already-generated chunks keep exactly the same terrain.
-        if (dataVersion < DATA_VERSION || universe.schemaVersion() < Universe.CURRENT_SCHEMA_VERSION) {
-            universe = universe.withPrimaryPlanetSeed(activePlanetSeed);
+        UniverseMigration.MigrationResult migration =
+                UniverseMigration.migrate(universe, dataVersion, activePlanetSeed);
+        if (migration.migrated()) {
             NoCubesSky.LOGGER.info(
                     "Migrated saved universe catalogue to data version {} and linked the primary planet seed to worldgen.",
                     DATA_VERSION
             );
         }
-        return new UniverseSavedData(universe);
+        return new UniverseSavedData(migration.universe());
     }
 
     private static NbtCompound writeGalaxy(Universe.Galaxy galaxy) {

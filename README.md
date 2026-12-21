@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.7.0** (MAJOR.MINOR.PATCH)
+- Version: **0.7.1** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.7.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.7.1.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -75,7 +75,7 @@ These are native biome selections, but this release does **not** register six ne
 - Planet identity, chunk storage by planet, planet streaming, orbital travel and interplanetary flight are not implemented.
 - The old floating materializer writes ordinary blocks into an existing Overworld and does not restore them on `/ncs planet exit`. Avoid running it in a world you care about.
 
-## Persistent universe catalogue (0.7.0)
+## Persistent universe catalogue (0.7.1)
 
 The first persistent universe model is created lazily when a player runs `/ncs universe`. It is stored through the Overworld's persistent-state manager, so the catalogue belongs to the save and is shared logically across dimensions.
 
@@ -83,7 +83,7 @@ The hierarchy is **Universe → Galaxy → StarSystem → Star → Planet → Mo
 
 `/ncs universe planet` reports `worldgen-seed-match=true` when the stored primary-planet seed agrees with the active generator. `/ncs worldgen` reports the same link alongside the configured seed. If a version-2 save and its current generator disagree, the mod warns and preserves the stored value instead of silently rewriting it.
 
-The `PersistentState` format is now version 2. Existing version-1 catalogues are migrated once by copying the currently configured generator seed into the primary planet record, while preserving the planet and universe UUIDs. The generator's configured seed itself is not changed, so previously generated chunks retain their original terrain.
+The `PersistentState` format is now version 2. Existing version-1 catalogues are migrated once by copying the currently configured generator seed into the primary planet record, while preserving the planet and universe UUIDs. The generator's configured seed itself is not changed, so previously generated chunks retain their original terrain. The migration rule lives in the pure-Java `UniverseMigration` helper and has unit tests for legacy data, schema migration and mismatched version-2 seeds.
 
 Commands:
 
