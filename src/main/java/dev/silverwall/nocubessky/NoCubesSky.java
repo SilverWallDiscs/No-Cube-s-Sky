@@ -92,13 +92,13 @@ public final class NoCubesSky implements ModInitializer {
                         .then(CommandManager.literal("catalog")
                                 .executes(context -> showUniverseCatalog(context.getSource())))
                         .then(CommandManager.literal("discoveries")
-                                .executes(context -> showUniverseDiscoveries(context.getSource()))))
+                                .executes(context -> showUniverseDiscoveries(context.getSource())))))
                 .then(CommandManager.literal("storage")
                         .executes(context -> showPlanetChunkStorage(context.getSource()))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
-                                .executes(context -> unregisterCurrentPlanetChunk(context.getSource()))));
+                                .executes(context -> unregisterCurrentPlanetChunk(context.getSource())))));
     }
 
     private static int showUniverse(ServerCommandSource source) {
