@@ -86,7 +86,15 @@ public final class RebaseCoordinator {
         }
 
         List<RebaseParticipantSnapshot> orderedLive = orderedCopy(liveParticipants);
-        Map<UUID, RebaseParticipantSnapshot> liveById = indexAndValidateParticipants(orderedLive);
+        Map<UUID, RebaseParticipantSnapshot> liveById;
+        try {
+            liveById = indexAndValidateParticipants(orderedLive);
+        } catch (IllegalArgumentException invalidLiveGraph) {
+            throw new IllegalStateException(
+                    "Participant or mounted-entity graph changed after the rebase transaction was prepared.",
+                    invalidLiveGraph
+            );
+        }
         Map<UUID, RebaseParticipantSnapshot> expectedById =
                 indexAndValidateParticipants(plan.participantsBefore());
         if (!expectedById.keySet().equals(liveById.keySet())) {
