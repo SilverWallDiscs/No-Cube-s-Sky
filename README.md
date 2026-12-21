@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.5.0** (MAJOR.MINOR.PATCH)
+- Version: **0.6.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.5.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.6.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 

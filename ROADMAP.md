@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; pendientes de validación manual en cliente y servidor dedicado.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0`. Ambos bloques siguen pendientes de validación manual en cliente y servidor dedicado.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---

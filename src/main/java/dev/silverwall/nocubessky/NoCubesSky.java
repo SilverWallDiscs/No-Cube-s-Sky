@@ -4,6 +4,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import dev.silverwall.nocubessky.core.SemanticVersion;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.planet.PlanetTestRuntime;
+import dev.silverwall.nocubessky.universe.Universe;
+import dev.silverwall.nocubessky.universe.UniverseSavedData;
 import dev.silverwall.nocubessky.worldgen.PlanetWorldgen;
 import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
@@ -49,7 +51,56 @@ public final class NoCubesSky implements ModInitializer {
                     );
                     return 1;
                 }))
-                .then(CommandManager.literal("worldgen").executes(context -> showWorldgen(context.getSource()))));
+                .then(CommandManager.literal("worldgen").executes(context -> showWorldgen(context.getSource())))
+                .then(CommandManager.literal("universe")
+                        .executes(context -> showUniverse(context.getSource()))
+                        .then(CommandManager.literal("planet")
+                                .executes(context -> showPrimaryPlanet(context.getSource())))));
+    }
+
+    private static int showUniverse(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        Universe.Galaxy galaxy = universe.primaryGalaxy();
+        Universe.StarSystem system = universe.primarySystem();
+        Universe.Planet planet = universe.primaryPlanet();
+        String message = "Universe: " + universe.name()
+                + " | id=" + universe.id()
+                + " | galaxies=" + universe.galaxies().size()
+                + " | primary system=" + system.name()
+                + " | planets=" + system.planets().size()
+                + " | primary planet=" + planet.name()
+                + " | world-seed-derived catalogue";
+        source.sendFeedback(() -> Text.literal(message), false);
+        return 1;
+    }
+
+    private static int showPrimaryPlanet(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        Universe.Planet planet = universe.primaryPlanet();
+        int regionCount = planet.sectors().stream().mapToInt(sector -> sector.regions().size()).sum();
+        String message = "Planet: " + planet.name()
+                + " | id=" + planet.id()
+                + " | seed=" + planet.seed()
+                + " | size=" + planet.size()
+                + " | profile=" + planet.generatorProfile()
+                + " | moons=" + planet.moons().size()
+                + " | sectors=" + planet.sectors().size()
+                + " | regions=" + regionCount
+                + " | orbit-unit=normalized";
+        source.sendFeedback(() -> Text.literal(message), false);
+        return 1;
     }
 
     private static int showWorldgen(ServerCommandSource source) {

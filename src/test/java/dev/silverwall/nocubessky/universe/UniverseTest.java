@@ -1,0 +1,80 @@
+package dev.silverwall.nocubessky.universe;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class UniverseTest {
+    @Test
+    void prototypeUniverseIsDeterministicForTheSameWorldSeed() {
+        Universe first = Universe.createPrototype(123456789L);
+        Universe second = Universe.createPrototype(123456789L);
+
+        assertEquals(first, second);
+        assertEquals(first.primaryGalaxy().id(), second.primaryGalaxy().id());
+        assertEquals(first.primarySystem().id(), second.primarySystem().id());
+        assertEquals(first.primaryPlanet().seed(), second.primaryPlanet().seed());
+    }
+
+    @Test
+    void differentWorldSeedsProduceDifferentUniverseAndPlanetIdentities() {
+        Universe first = Universe.createPrototype(123456789L);
+        Universe second = Universe.createPrototype(987654321L);
+
+        assertNotEquals(first.id(), second.id());
+        assertNotEquals(first.primaryPlanet().id(), second.primaryPlanet().id());
+        assertNotEquals(first.primaryPlanet().seed(), second.primaryPlanet().seed());
+    }
+
+    @Test
+    void prototypeContainsTheExpectedLogicalHierarchy() {
+        Universe universe = Universe.createPrototype(42L);
+        Universe.Galaxy galaxy = universe.primaryGalaxy();
+        Universe.StarSystem system = universe.primarySystem();
+        Universe.Planet planet = universe.primaryPlanet();
+
+        assertEquals(1, universe.galaxies().size());
+        assertEquals(1, galaxy.starSystems().size());
+        assertEquals(1, system.planets().size());
+        assertEquals(1, planet.moons().size());
+        assertEquals(1, planet.sectors().size());
+        assertEquals(1, planet.sectors().get(0).regions().size());
+        assertEquals("periodic_surface", planet.generatorProfile());
+        assertEquals(256, planet.size());
+
+        Set<java.util.UUID> identities = new HashSet<>();
+        identities.add(universe.id());
+        identities.add(galaxy.id());
+        identities.add(system.id());
+        identities.add(system.primaryStar().id());
+        identities.add(planet.id());
+        identities.add(planet.moons().get(0).id());
+        identities.add(planet.sectors().get(0).id());
+        identities.add(planet.sectors().get(0).regions().get(0).id());
+        assertEquals(8, identities.size(), "Every prototype object must have a stable unique identity.");
+    }
+
+    @Test
+    void modelCollectionsAreImmutable() {
+        Universe universe = Universe.createPrototype(42L);
+        assertThrows(UnsupportedOperationException.class, () -> universe.galaxies().clear());
+        assertThrows(UnsupportedOperationException.class, () -> universe.primaryPlanet().moons().clear());
+    }
+
+    @Test
+    void orbitalAndPlanetBoundsAreValidated() {
+        assertThrows(IllegalArgumentException.class, () -> new Universe.Orbit(0.0, 0.1, 0.0, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> new Universe.Orbit(1.0, 1.0, 0.0, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> new Universe.Planet(
+                java.util.UUID.randomUUID(), "Invalid", 1L, 255, "test",
+                new Universe.Orbit(1.0, 0.0, 0.0, 0.0), java.util.List.of(), java.util.List.of()
+        ));
+        assertTrue(Universe.createPrototype(42L).primaryPlanet().size() % 16 == 0);
+    }
+}

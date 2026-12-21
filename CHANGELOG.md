@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.6.0] - 2026-12-21
+
+### Added
+- Added an immutable logical universe hierarchy: Universe, Galaxy, StarSystem, Star, Planet, Moon, Orbit, Sector and Region.
+- Added deterministic UUID identities and world-seed-derived prototype planet/moon seeds.
+- Added Overworld-backed PersistentState NBT storage for one universe catalogue per save.
+- Added `/ncs universe` and `/ncs universe planet` inspection commands.
+- Added unit tests for deterministic identities, hierarchy relationships, immutable collections and model validation.
+
+### Notes
+- The catalogue is a persistent data-model prototype and is not yet connected to the 0.5.0 fixed-seed world preset or chunk generator.
+- In-game save/reload and dedicated-server persistence checks are still pending.
+
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

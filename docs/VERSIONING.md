@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.5.0** — minor release adding a registered native periodic BiomeSource, square-planet ChunkGenerator, and selectable world preset. The release remains a prototype pending manual in-game and dedicated-server tests.
+**0.6.0** — minor release adding the persistent universe catalogue, stable deterministic identities and seeds, and universe inspection commands. The 0.5.0 native periodic worldgen prototype remains available; persistence still needs in-game save/reload and dedicated-server validation.
 
 ## Release checklist
 
