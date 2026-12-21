@@ -55,7 +55,7 @@ tasks.register("verifyModMetadata") {
             throw new GradleException("mod_version must use MAJOR.MINOR.PATCH (received: ${semanticVersion})")
         }
         if (metadata.id != "no-cubes-sky") throw new GradleException("Unexpected mod id: ${metadata.id}")
-        if (metadata.version != "${version}") throw new GradleException("fabric.mod.json must use the ${version} expansion token.")
+        if (metadata.version != semanticVersion) throw new GradleException("fabric.mod.json version ${metadata.version} does not match Gradle version ${semanticVersion}.")
         if (metadata.name != "No Cube's Sky") throw new GradleException("Unexpected mod name: ${metadata.name}")
         if (!metadata.entrypoints?.main || !metadata.entrypoints?.client || !metadata.entrypoints?.server) {
             throw new GradleException("main, client and server entrypoints must all be declared.")
