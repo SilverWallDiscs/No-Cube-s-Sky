@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.2.0** — initial server-side square-planet edge-wrapping prototype on the Fabric 1.20.1 base.
+**0.3.0** — deterministic periodic terrain sampler and bounded Overworld terrain materialization prototype, with server-side square edge wrapping.
 
 ## Release checklist
 

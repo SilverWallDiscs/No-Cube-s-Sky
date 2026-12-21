@@ -2,6 +2,19 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- Deterministic periodic multi-octave terrain-height sampler for square planets.
+- In-world 256x256 terrain materializer in the Overworld, processed one chunk per server tick.
+- Grassland, stone, sand and ocean columns driven by the same periodic height function.
+- `/ncs planet generate` and terrain-generation progress in `/ncs planet status`.
+- Unit tests for opposite-edge sample equality, seam continuity, determinism and height bounds.
+
+### Changed
+- Reduced the temporary boundary-test surface from 512x512 to 256x256 to keep the world-generation prototype bounded.
+- CI verifies that the periodic sampler and terrain materializer are included in the packaged JAR.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

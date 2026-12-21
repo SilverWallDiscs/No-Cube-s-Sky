@@ -5,7 +5,7 @@ package dev.silverwall.nocubessky.planet;
  * Bounds are half-open: minimums are included and maximums are excluded.
  */
 public record SquarePlanetBounds(double minX, double minZ, int size) {
-    public static final int DEFAULT_TEST_SIZE = 512;
+    public static final int DEFAULT_TEST_SIZE = 256;
 
     public SquarePlanetBounds {
         if (!Double.isFinite(minX) || !Double.isFinite(minZ)) {
@@ -20,8 +20,11 @@ public record SquarePlanetBounds(double minX, double minZ, int size) {
         if (!Double.isFinite(centerX) || !Double.isFinite(centerZ)) {
             throw new IllegalArgumentException("Planet center must use finite coordinates.");
         }
+        // Align the square to chunk boundaries so the test generator can build whole chunks.
+        double alignedCenterX = Math.floor(centerX / 16.0) * 16.0;
+        double alignedCenterZ = Math.floor(centerZ / 16.0) * 16.0;
         double halfSize = size / 2.0;
-        return new SquarePlanetBounds(centerX - halfSize, centerZ - halfSize, size);
+        return new SquarePlanetBounds(alignedCenterX - halfSize, alignedCenterZ - halfSize, size);
     }
 
     public double maxXExclusive() { return minX + size; }
