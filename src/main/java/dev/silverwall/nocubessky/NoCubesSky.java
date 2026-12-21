@@ -13,6 +13,7 @@ import dev.silverwall.nocubessky.coordinates.OriginTelemetry;
 import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
 import dev.silverwall.nocubessky.coordinates.FloatingOriginSavedData;
 import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
+import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.universe.ExplorationProgress;
@@ -91,7 +92,13 @@ public final class NoCubesSky implements ModInitializer {
                         .then(CommandManager.literal("catalog")
                                 .executes(context -> showUniverseCatalog(context.getSource())))
                         .then(CommandManager.literal("discoveries")
-                                .executes(context -> showUniverseDiscoveries(context.getSource())))));
+                                .executes(context -> showUniverseDiscoveries(context.getSource()))))
+                .then(CommandManager.literal("storage")
+                        .executes(context -> showPlanetChunkStorage(context.getSource()))
+                        .then(CommandManager.literal("register")
+                                .executes(context -> registerCurrentPlanetChunk(context.getSource())))
+                        .then(CommandManager.literal("unregister")
+                                .executes(context -> unregisterCurrentPlanetChunk(context.getSource()))));
     }
 
     private static int showUniverse(ServerCommandSource source) {
@@ -480,6 +487,99 @@ public final class NoCubesSky implements ModInitializer {
         )), false);
         source.sendFeedback(() -> Text.literal(
                 "Prepared only: no entities, chunks, blocks, velocity, passengers or clients were moved."
+        ), false);
+        return 1;
+    }
+
+    private static PlanetChunkManifestSavedData getPlanetChunkManifestData(ServerWorld world) {
+        Universe universe = UniverseSavedData.get(world).universe();
+        return PlanetChunkManifestSavedData.get(world, universe);
+    }
+
+    private static boolean requireOverworldStoragePlayer(ServerCommandSource source, ServerPlayerEntity player) {
+        if (!World.OVERWORLD.equals(player.getServerWorld().getRegistryKey())) {
+            source.sendError(Text.literal("Planet chunk manifest commands currently support the Overworld only."));
+            return false;
+        }
+        return true;
+    }
+
+    private static int showPlanetChunkStorage(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        var planet = universe.primaryPlanet();
+        var manifest = getPlanetChunkManifestData(player.getServerWorld()).manifest();
+        source.sendFeedback(() -> Text.literal(
+                "Planet chunk manifest | universe=" + universe.id()
+                        + " | primary-planet=" + planet.name()
+                        + " | chunks=" + manifest.countForPlanet(planet.id())
+                        + " | all-planets=" + manifest.chunks().size()
+                        + " | revision=" + manifest.revision()
+                        + " | persisted=true | chunk-payload-storage=not-active"
+        ), false);
+        return 1;
+    }
+
+    private static int registerCurrentPlanetChunk(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        var planet = universe.primaryPlanet();
+        BlockPos position = player.getBlockPos();
+        int chunkX = Math.floorDiv(position.getX(), 16);
+        int chunkZ = Math.floorDiv(position.getZ(), 16);
+        PlanetChunkManifestSavedData saved = PlanetChunkManifestSavedData.get(player.getServerWorld(), universe);
+        boolean added = saved.register(planet.id(), chunkX, chunkZ);
+        source.sendFeedback(() -> Text.literal(
+                (added ? "Registered" : "Already registered")
+                        + " logical planet chunk | planet=" + planet.name()
+                        + " | chunk=(" + chunkX + "," + chunkZ + ")"
+                        + " | planet-chunks=" + saved.manifest().countForPlanet(planet.id())
+                        + " | revision=" + saved.manifest().revision()
+                        + " | payload-written=false"
+        ), false);
+        return 1;
+    }
+
+    private static int unregisterCurrentPlanetChunk(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        var planet = universe.primaryPlanet();
+        BlockPos position = player.getBlockPos();
+        int chunkX = Math.floorDiv(position.getX(), 16);
+        int chunkZ = Math.floorDiv(position.getZ(), 16);
+        PlanetChunkManifestSavedData saved = PlanetChunkManifestSavedData.get(player.getServerWorld(), universe);
+        boolean removed = saved.unregister(planet.id(), chunkX, chunkZ);
+        source.sendFeedback(() -> Text.literal(
+                (removed ? "Unregistered" : "Not registered")
+                        + " logical planet chunk | planet=" + planet.name()
+                        + " | chunk=(" + chunkX + "," + chunkZ + ")"
+                        + " | planet-chunks=" + saved.manifest().countForPlanet(planet.id())
+                        + " | revision=" + saved.manifest().revision()
+                        + " | vanilla-chunk-unchanged=true"
         ), false);
         return 1;
     }

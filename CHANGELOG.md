@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.15.0] - 2026-12-21
+
+### Added
+- Added an immutable, universe-scoped logical planet-chunk manifest with monotonic revision tracking.
+- Added Overworld PersistentState NBT storage for registered planet/chunk identities.
+- Added strict load validation for manifest data version, UUIDs, duplicate entries and universe ownership.
+- Added /ncs storage, /ncs storage register and /ncs storage unregister to inspect and manage the current primary-planet chunk identity.
+- Added unit tests for immutability, idempotent registration, per-planet isolation, removal, universe validation and revision behavior.
+- Extended CI packaged-JAR verification for the persistent manifest model and SavedData adapter.
+
+### Notes
+- The manifest stores logical chunk ownership metadata only. It does not serialize chunk payloads, rewrite vanilla region files, or persist temporary Minecraft chunk slots. Chunk NBT, block entities, POI, lighting, heightmaps, unloaded entities, crash recovery and physical remapping remain pending in Fase 4.
+
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

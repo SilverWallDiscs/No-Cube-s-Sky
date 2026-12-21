@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.14.0** — minor release adding stable universe/planet-aware chunk identities and an atomic in-memory mapping between logical chunks and temporary Minecraft chunk slots. Persistent chunk serialization, vanilla region-file integration, crash recovery and live remapping remain pending.
+**0.15.0** — minor release adding a universe-scoped, Overworld-persisted manifest of logical planet chunk identities and in-game register/status commands. Chunk payload serialization, vanilla region-file integration, crash recovery and live remapping remain pending.
 
 ## Release checklist
 

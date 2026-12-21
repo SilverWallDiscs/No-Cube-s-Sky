@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y direcciones sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, y direcciones estables de chunks por universo/planeta más un índice de asignación local atómico en `0.14.0`. La persistencia real de chunks por planeta, remapeo de regiones vanilla, recuperación ante fallos y recentrado físico siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, y manifiesto persistente de chunks lógicos con comandos de registro en `0.15.0`. La serialización del payload completo de chunks, remapeo de regiones vanilla, journal de escritura, recuperación ante fallos y recentrado físico siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; verificaciones manuales del juego y servidor dedicado siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -912,3 +912,20 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Recién entonces habilitar remapeo físico de chunks y sincronización cliente/servidor.
 
 **Límite de 0.14.0:** el índice es una estructura de coordinación en memoria. No escribe ni mueve chunks reales y no modifica los archivos de región vanilla.
+
+
+### Fase 4 — Manifiesto persistente de chunks lógicos (0.15.0)
+
+- [x] Mantener la identidad lógica por universo, planeta y coordenadas de chunk.
+- [x] Persistir el inventario de chunks registrados mediante Overworld PersistentState.
+- [x] Excluir del manifiesto los slots temporales de Minecraft, que se reconstruirán en runtime.
+- [x] Validar versión de datos, UUID, duplicados, universo propietario y revisión al cargar.
+- [x] Añadir comandos /ncs storage, /ncs storage register y /ncs storage unregister.
+- [x] Añadir pruebas unitarias de inmutabilidad, aislamiento entre planetas, operaciones idempotentes y revisión.
+- [ ] Implementar almacenamiento durable del payload NBT completo de cada chunk por identidad planetaria.
+- [ ] Persistir block entities, POI, lighting, heightmaps y entidades de chunks descargados.
+- [ ] Añadir journal/write-ahead log, checksums y recuperación ante cierre abrupto.
+- [ ] Conectar la asignación de slots con los eventos reales de carga y descarga de chunks.
+- [ ] Implementar remapeo físico con rollback y sincronización multijugador.
+
+**Límite de 0.15.0:** el manifiesto guarda metadatos de identidad, no terreno ni datos de chunk. Los comandos registran la identidad del chunk actual, pero no modifican el chunk vanilla.

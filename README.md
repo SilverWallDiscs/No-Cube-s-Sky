@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.14.0** (MAJOR.MINOR.PATCH)
+- Version: **0.15.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.14.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.15.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -97,6 +97,10 @@ Commands:
 - `/ncs universe catalog` — list the galaxies, systems, stars, planets and moons in the saved catalogue.
 - `/ncs universe discoveries` — show this player's first-contact and explored-region progress.
 
+- `/ncs storage` — inspect the persisted logical planet-chunk manifest; reports registered primary-planet chunks and manifest revision.
+- `/ncs storage register` — register the current Overworld chunk's logical identity for the primary planet.
+- `/ncs storage unregister` — remove the current chunk's logical identity from the manifest.
+
 The current prototype still contains one galaxy, one star system and one planet. In 0.9.0, the server automatically records first contact with the active square planet and the first visit to each registered 64×64 surface region. Records are scoped by player UUID and universe UUID, saved in a separate Overworld PersistentState, and keep their original discovery timestamps. Tracking only runs in the Overworld when the native square-planet generator is active; Nether/End travel and worlds using another generator do not add discoveries.
 
 
@@ -141,3 +145,12 @@ The command is read-only: it does not move entities, chunks, blocks or clients a
 Version 0.14.0 introduces a storage identity layer for future planet-owned chunks. A logical chunk is identified by universe UUID, planet UUID and logical chunk X/Z; its temporary Minecraft chunk slot is represented separately. The in-memory mapping index enforces a one-to-one relationship, rejects slot collisions, prevents stale unload callbacks from releasing reassigned slots, and supports validated atomic replacement with a monotonic revision.
 
 This is **not yet a persistent chunk backend**. It does not serialize chunk NBT, block entities, POI data, lighting, heightmaps or unloaded entities, and it does not modify vanilla region files. Real chunk remapping remains disabled until those data and crash-recovery paths are implemented.
+
+
+## Persistent logical chunk manifest (0.15.0)
+
+The Overworld PersistentState now stores a universe-scoped inventory of logical planet chunks. Each entry records the planet UUID and logical chunk X/Z; the manifest has a monotonic revision and rejects foreign-universe addresses and duplicate serialized entries. Use the three `/ncs storage` commands to inspect, register or unregister the current Overworld chunk for the primary planet. The registration is metadata only: it does not copy, serialize, move or replace the vanilla chunk.
+
+Temporary Minecraft chunk slots are deliberately not saved in this manifest. They must be reassigned at runtime. The in-memory slot mapping introduced in 0.14.0 and this persistent logical manifest are separate layers.
+
+**Still not implemented:** per-planet chunk payload serialization, block entities, POI, lighting, heightmaps, entities in unloaded chunks, journaled writes, crash recovery or actual chunk remapping.
