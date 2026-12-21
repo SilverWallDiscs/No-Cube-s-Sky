@@ -6,6 +6,9 @@ import dev.silverwall.nocubessky.coordinates.CoordinateTransform;
 import dev.silverwall.nocubessky.coordinates.LocalSpacePosition;
 import dev.silverwall.nocubessky.coordinates.MinecraftBlockPosition;
 import dev.silverwall.nocubessky.coordinates.OriginManager;
+import dev.silverwall.nocubessky.coordinates.RebaseBatchPlan;
+import dev.silverwall.nocubessky.coordinates.RebaseCoordinator;
+import dev.silverwall.nocubessky.coordinates.ServerWorldRebaseCapture;
 import dev.silverwall.nocubessky.coordinates.OriginTelemetry;
 import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
 import dev.silverwall.nocubessky.coordinates.FloatingOriginSavedData;
@@ -35,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Locale;
+import java.util.UUID;
 
 public final class NoCubesSky implements ModInitializer {
     public static final String MOD_ID = "no-cubes-sky";
@@ -75,7 +79,9 @@ public final class NoCubesSky implements ModInitializer {
                 .then(CommandManager.literal("origin")
                         .executes(context -> showOriginConfiguration(context.getSource()))
                         .then(CommandManager.literal("preview")
-                                .executes(context -> previewOriginRecenter(context.getSource()))))
+                                .executes(context -> previewOriginRecenter(context.getSource())))
+                        .then(CommandManager.literal("capture")
+                                .executes(context -> captureOriginParticipants(context.getSource()))))
                 .then(CommandManager.literal("universe")
                         .executes(context -> showUniverse(context.getSource()))
                         .then(CommandManager.literal("planet")
@@ -400,6 +406,80 @@ public final class NoCubesSky implements ModInitializer {
         )), false);
         source.sendFeedback(() -> Text.literal(
                 "Preview only: no entities, chunks, blocks, velocity, passengers or player state were moved."
+        ), false);
+        return 1;
+    }
+
+    private static int captureOriginParticipants(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        if (!World.OVERWORLD.equals(world.getRegistryKey())) {
+            source.sendError(Text.literal("Origin capture currently supports the Overworld only."));
+            return 0;
+        }
+
+        FloatingOriginSavedData saved = getFloatingOriginData(world);
+        ServerWorldRebaseCapture.Capture capture;
+        try {
+            capture = ServerWorldRebaseCapture.capture(world);
+        } catch (IllegalStateException captureFailure) {
+            source.sendError(Text.literal("Origin capture rejected: " + captureFailure.getMessage()));
+            return 0;
+        }
+
+        source.sendFeedback(() -> Text.literal(
+                "Server entity capture | dimension=" + capture.dimensionId()
+                        + " | participants=" + capture.participants().size()
+                        + " | players=" + capture.playerCount()
+                        + " | mounted-participants=" + capture.mountedParticipantCount()
+                        + " | server-thread=true"
+        ), false);
+
+        LocalSpacePosition referencePosition = new LocalSpacePosition(
+                player.getX(), player.getY(), player.getZ()
+        );
+        OriginManager manager = saved.createManager();
+        var framePlan = manager.previewRecenter(referencePosition);
+        if (framePlan.isEmpty()) {
+            source.sendFeedback(() -> Text.literal(
+                    "Rebase preflight | no shift required | current frame remains active."
+            ), false);
+            source.sendFeedback(() -> Text.literal(
+                    "Capture only: no entity, chunk, block or client state was changed."
+            ), false);
+            return 1;
+        }
+
+        RebaseBatchPlan batch;
+        try {
+            batch = RebaseCoordinator.prepare(
+                    UUID.randomUUID(),
+                    capture.capturedAtMillis(),
+                    saved.transform(),
+                    framePlan.orElseThrow(),
+                    player.getUuid(),
+                    capture.participants()
+            );
+        } catch (IllegalArgumentException | IllegalStateException planFailure) {
+            source.sendError(Text.literal("Rebase preflight rejected: " + planFailure.getMessage()));
+            return 0;
+        }
+
+        source.sendFeedback(() -> Text.literal(String.format(
+                Locale.ROOT,
+                "Rebase preflight | batch=%s | participants=%d"
+                        + " | shift=(%.3f,%.3f,%.3f) blocks",
+                batch.transactionId(),
+                batch.participantsBefore().size(),
+                batch.localShift().x(), batch.localShift().y(), batch.localShift().z()
+        )), false);
+        source.sendFeedback(() -> Text.literal(
+                "Prepared only: no entities, chunks, blocks, velocity, passengers or clients were moved."
         ), false);
         return 1;
     }

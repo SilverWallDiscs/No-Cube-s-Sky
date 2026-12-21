@@ -2,6 +2,19 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.13.0] - 2026-12-21
+
+### Added
+- Added a server-thread-only capture adapter for entities currently registered in the active Overworld ServerWorld.
+- Captured live entity positions, rotation, velocity, ground/fall state, fall-flying and player-flight flags, sprinting state and vehicle/passenger identities.
+- Added mounted-graph validation against the live ServerWorld entity set.
+- Added `/ncs origin capture` to report participant counts and prepare a rebase preflight when the reference player exceeds the configured threshold.
+- Kept the capture and preflight read-only; no world, entity, chunk, block or client state is changed.
+- Extended CI packaged-JAR verification for the server-world capture adapter.
+
+### Notes
+- The capture covers entities currently registered in the Overworld only. Unloaded chunk entities, block entities, chunk/block remapping, transaction application/rollback and client synchronization remain pending in Fase 4.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added

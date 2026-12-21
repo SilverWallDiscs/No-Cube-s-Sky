@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.12.0** — minor release adding immutable participant snapshots, validated rebase-batch planning and pre-commit stale-state checks. Live world repositioning, chunk/block remapping and client synchronization remain pending.
+**0.13.0** — minor release adding a server-thread read-only capture of active Overworld entities and live-state rebase preflight. World mutation, unloaded chunk entities, chunk/block remapping and client synchronization remain pending.
 
 ## Release checklist
 
