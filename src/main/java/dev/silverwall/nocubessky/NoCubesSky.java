@@ -87,8 +87,13 @@ public final class NoCubesSky implements ModInitializer {
             return 0;
         }
 
-        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        UniverseSavedData savedData = UniverseSavedData.get(player.getServerWorld());
+        Universe universe = savedData.universe();
         Universe.Planet planet = universe.primaryPlanet();
+        var generator = player.getServerWorld().getChunkManager().getChunkGenerator();
+        boolean nativeGenerator = generator instanceof SquarePlanetChunkGenerator;
+        boolean worldgenSeedMatches = nativeGenerator
+                && savedData.matchesActivePlanetSeed(((SquarePlanetChunkGenerator) generator).getPlanetSeed());
         int regionCount = planet.sectors().stream().mapToInt(sector -> sector.regions().size()).sum();
         String message = "Planet: " + planet.name()
                 + " | id=" + planet.id()
@@ -98,6 +103,8 @@ public final class NoCubesSky implements ModInitializer {
                 + " | moons=" + planet.moons().size()
                 + " | sectors=" + planet.sectors().size()
                 + " | regions=" + regionCount
+                + " | native-worldgen=" + nativeGenerator
+                + " | worldgen-seed-match=" + worldgenSeedMatches
                 + " | orbit-unit=normalized";
         source.sendFeedback(() -> Text.literal(message), false);
         return 1;
@@ -111,9 +118,13 @@ public final class NoCubesSky implements ModInitializer {
         }
         var generator = player.getServerWorld().getChunkManager().getChunkGenerator();
         if (generator instanceof SquarePlanetChunkGenerator planetGenerator) {
+            UniverseSavedData savedData = UniverseSavedData.get(player.getServerWorld());
+            boolean seedMatches = savedData.matchesActivePlanetSeed(planetGenerator.getPlanetSeed());
             source.sendFeedback(
                     () -> Text.literal("Native square-planet ChunkGenerator active | period="
-                            + planetGenerator.getPlanetSize() + " blocks | height=-64..319"),
+                            + planetGenerator.getPlanetSize() + " blocks | height=-64..319"
+                            + " | planet-seed=" + planetGenerator.getPlanetSeed()
+                            + " | catalogue-seed-match=" + seedMatches),
                     false
             );
         } else {

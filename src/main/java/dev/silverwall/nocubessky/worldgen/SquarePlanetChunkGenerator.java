@@ -218,4 +218,11 @@ public final class SquarePlanetChunkGenerator extends ChunkGenerator {
     public int getPlanetSize() {
         return this.planetBiomeSource.getPlanetSize();
     }
+
+    /**
+     * Returns the effective seed used by both the terrain sampler and biome source.
+     */
+    public long getPlanetSeed() {
+        return this.planetBiomeSource.getSeed();
+    }
 }

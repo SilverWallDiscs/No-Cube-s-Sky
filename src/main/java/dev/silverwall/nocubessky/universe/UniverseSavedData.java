@@ -2,8 +2,11 @@ package dev.silverwall.nocubessky.universe;
 
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import dev.silverwall.nocubessky.NoCubesSky;
+import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.PersistentState;
 
 import java.util.ArrayList;
@@ -18,11 +21,11 @@ import java.util.UUID;
  */
 public final class UniverseSavedData extends PersistentState {
     private static final String STORAGE_KEY = "no_cubes_sky_universe";
-    private static final int DATA_VERSION = 1;
+    private static final int DATA_VERSION = 2;
 
     private final Universe universe;
 
-    private UniverseSavedData(Universe universe) {
+    UniverseSavedData(Universe universe) {
         this.universe = universe;
         markDirty();
     }
@@ -30,15 +33,38 @@ public final class UniverseSavedData extends PersistentState {
     public static UniverseSavedData get(ServerWorld currentWorld) {
         ServerWorld overworld = currentWorld.getServer().getOverworld();
         long worldSeed = overworld.getSeed();
-        return overworld.getPersistentStateManager().getOrCreate(
-                UniverseSavedData::fromNbt,
-                () -> new UniverseSavedData(Universe.createPrototype(worldSeed)),
+        long activePlanetSeed = getActivePlanetSeed(overworld, worldSeed);
+        UniverseSavedData data = overworld.getPersistentStateManager().getOrCreate(
+                nbt -> fromNbt(nbt, activePlanetSeed),
+                () -> new UniverseSavedData(Universe.createPrototype(worldSeed, activePlanetSeed)),
                 STORAGE_KEY
         );
+
+        if (data.universe.primaryPlanet().seed() != activePlanetSeed) {
+            NoCubesSky.LOGGER.warn(
+                    "Stored primary planet seed ({}) does not match the active ChunkGenerator seed ({}). "
+                            + "Keeping the saved seed to avoid silently changing existing terrain.",
+                    data.universe.primaryPlanet().seed(),
+                    activePlanetSeed
+            );
+        }
+        return data;
+    }
+
+    private static long getActivePlanetSeed(ServerWorld overworld, long worldSeed) {
+        ChunkGenerator generator = overworld.getChunkManager().getChunkGenerator();
+        if (generator instanceof SquarePlanetChunkGenerator planetGenerator) {
+            return planetGenerator.getPlanetSeed();
+        }
+        return Universe.defaultPlanetSeed(worldSeed);
     }
 
     public Universe universe() {
         return universe;
+    }
+
+    public boolean matchesActivePlanetSeed(long activePlanetSeed) {
+        return universe.primaryPlanet().seed() == activePlanetSeed;
     }
 
     @Override
@@ -57,9 +83,9 @@ public final class UniverseSavedData extends PersistentState {
         return nbt;
     }
 
-    private static UniverseSavedData fromNbt(NbtCompound nbt) {
+    static UniverseSavedData fromNbt(NbtCompound nbt, long activePlanetSeed) {
         int dataVersion = nbt.getInt("data_version");
-        if (dataVersion != DATA_VERSION) {
+        if (dataVersion < 1 || dataVersion > DATA_VERSION) {
             throw new IllegalStateException("Unsupported No Cube's Sky universe data version: " + dataVersion);
         }
 
@@ -75,6 +101,17 @@ public final class UniverseSavedData extends PersistentState {
                 nbt.getInt("schema_version"),
                 galaxies
         );
+
+        // Version 1 stored a derived prototype seed that was not necessarily
+        // the seed used by the native preset. Rebind it once to the generator's
+        // existing seed so already-generated chunks keep exactly the same terrain.
+        if (dataVersion < DATA_VERSION || universe.schemaVersion() < Universe.CURRENT_SCHEMA_VERSION) {
+            universe = universe.withPrimaryPlanetSeed(activePlanetSeed);
+            NoCubesSky.LOGGER.info(
+                    "Migrated saved universe catalogue to data version {} and linked the primary planet seed to worldgen.",
+                    DATA_VERSION
+            );
+        }
         return new UniverseSavedData(universe);
     }
 

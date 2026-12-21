@@ -33,6 +33,33 @@ class UniverseTest {
     }
 
     @Test
+    void explicitWorldgenSeedIsThePersistentPrimaryPlanetSeed() {
+        long worldSeed = 123456789L;
+        long configuredWorldgenSeed = 0x4E43535F504C414EL;
+
+        Universe universe = Universe.createPrototype(worldSeed, configuredWorldgenSeed);
+
+        assertEquals(configuredWorldgenSeed, universe.primaryPlanet().seed());
+        assertEquals(Universe.deriveSeed(worldSeed, "universe"), universe.seed());
+        assertEquals(Universe.stableId(worldSeed, "universe"), universe.id());
+    }
+
+    @Test
+    void rebindingPlanetSeedPreservesStableIdentityAndUniverseSeed() {
+        Universe original = Universe.createPrototype(123456789L);
+        long configuredWorldgenSeed = 987654321L;
+
+        Universe rebound = original.withPrimaryPlanetSeed(configuredWorldgenSeed);
+
+        assertEquals(original.id(), rebound.id());
+        assertEquals(original.seed(), rebound.seed());
+        assertEquals(original.primaryPlanet().id(), rebound.primaryPlanet().id());
+        assertEquals(configuredWorldgenSeed, rebound.primaryPlanet().seed());
+        assertEquals(Universe.CURRENT_SCHEMA_VERSION, rebound.schemaVersion());
+        assertNotEquals(original.primaryPlanet().seed(), rebound.primaryPlanet().seed());
+    }
+
+    @Test
     void prototypeContainsTheExpectedLogicalHierarchy() {
         Universe universe = Universe.createPrototype(42L);
         Universe.Galaxy galaxy = universe.primaryGalaxy();

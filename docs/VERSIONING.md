@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.6.0** — minor release adding the persistent universe catalogue, stable deterministic identities and seeds, and universe inspection commands. The 0.5.0 native periodic worldgen prototype remains available; persistence still needs in-game save/reload and dedicated-server validation.
+**0.7.0** — minor release linking the persisted primary-planet seed to the exact seed configured by the native square-planet generator, adding a version-1-to-version-2 catalogue migration and seed-consistency diagnostics. Manual save/reload and dedicated-server validation remain pending.
 
 ## Release checklist
 

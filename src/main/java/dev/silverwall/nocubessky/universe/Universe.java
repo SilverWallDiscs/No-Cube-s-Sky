@@ -1,6 +1,7 @@
 package dev.silverwall.nocubessky.universe;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -10,7 +11,7 @@ import java.util.UUID;
  * independent of Minecraft BlockPos values.
  */
 public record Universe(UUID id, String name, long seed, int schemaVersion, List<Galaxy> galaxies) {
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    public static final int CURRENT_SCHEMA_VERSION = 2;
 
     public Universe {
         Objects.requireNonNull(id, "id");
@@ -24,7 +25,21 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         }
     }
 
+    public static long defaultPlanetSeed(long worldSeed) {
+        long universeSeed = deriveSeed(worldSeed, "universe");
+        String planetPath = "galaxy/prototype/system/prototype/planet/prototype";
+        return deriveSeed(universeSeed, planetPath);
+    }
+
     public static Universe createPrototype(long worldSeed) {
+        return createPrototype(worldSeed, defaultPlanetSeed(worldSeed));
+    }
+
+    /**
+     * Creates the prototype catalogue while using the supplied seed as the
+     * actual terrain seed configured by the active native ChunkGenerator.
+     */
+    public static Universe createPrototype(long worldSeed, long primaryPlanetSeed) {
         long universeSeed = deriveSeed(worldSeed, "universe");
         UUID universeId = stableId(worldSeed, "universe");
 
@@ -43,7 +58,7 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
                 0, 0, List.of(initialRegion)
         );
 
-        long planetSeed = deriveSeed(universeSeed, planetPath);
+        long planetSeed = primaryPlanetSeed;
         Moon moon = new Moon(
                 stableId(worldSeed, moonPath),
                 "Prototype Moon",
@@ -92,6 +107,57 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
 
     public Planet primaryPlanet() {
         return primarySystem().planets().get(0);
+    }
+
+    /**
+     * Returns a copy whose primary planet seed matches the active chunk generator.
+     * Stable object identities and the universe seed are intentionally preserved.
+     */
+    public Universe withPrimaryPlanetSeed(long planetSeed) {
+        Planet currentPlanet = primaryPlanet();
+        if (currentPlanet.seed() == planetSeed && schemaVersion == CURRENT_SCHEMA_VERSION) {
+            return this;
+        }
+
+        Planet updatedPlanet = new Planet(
+                currentPlanet.id(),
+                currentPlanet.name(),
+                planetSeed,
+                currentPlanet.size(),
+                currentPlanet.generatorProfile(),
+                currentPlanet.orbit(),
+                currentPlanet.moons(),
+                currentPlanet.sectors()
+        );
+
+        StarSystem currentSystem = primarySystem();
+        List<Planet> planets = new ArrayList<>(currentSystem.planets());
+        planets.set(0, updatedPlanet);
+        StarSystem updatedSystem = new StarSystem(
+                currentSystem.id(),
+                currentSystem.name(),
+                currentSystem.primaryStar(),
+                planets
+        );
+
+        Galaxy currentGalaxy = primaryGalaxy();
+        List<StarSystem> systems = new ArrayList<>(currentGalaxy.starSystems());
+        systems.set(0, updatedSystem);
+        Galaxy updatedGalaxy = new Galaxy(
+                currentGalaxy.id(),
+                currentGalaxy.name(),
+                systems
+        );
+
+        List<Galaxy> updatedGalaxies = new ArrayList<>(galaxies);
+        updatedGalaxies.set(0, updatedGalaxy);
+        return new Universe(
+                id,
+                name,
+                seed,
+                CURRENT_SCHEMA_VERSION,
+                updatedGalaxies
+        );
     }
 
     public static UUID stableId(long seed, String path) {

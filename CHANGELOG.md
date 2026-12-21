@@ -2,6 +2,25 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.7.0] - 2026-12-21
+
+### Added
+- Linked the primary planet's persisted generation seed to the active native SquarePlanetChunkGenerator / PeriodicPlanetBiomeSource seed.
+- Added seed-consistency diagnostics to `/ncs worldgen` and `/ncs universe planet`.
+- Added PersistentState data-version 1 → 2 and universe schema-version 1 → 2 migration.
+- Added migration tests that verify legacy catalogues adopt the configured generator seed while preserving stable universe/planet identities.
+- Added tests that verify version-2 catalogue data is not silently overwritten if a changed generator configuration disagrees with the stored seed.
+
+### Changed
+- The primary planet's stored seed now reflects the exact seed currently used by the native terrain/biome sampler.
+- Existing generated chunks are not rewritten by the migration; the generator configuration remains the source of the terrain seed.
+
+### Notes
+- The world preset still uses a configured prototype seed shared by worlds using that preset; independent seed assignment for multiple planets remains future work.
+- In-game save/reload and dedicated-server persistence tests are still pending.
+
+
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
