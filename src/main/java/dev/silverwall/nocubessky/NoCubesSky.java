@@ -2,6 +2,8 @@ package dev.silverwall.nocubessky;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.silverwall.nocubessky.core.SemanticVersion;
+import dev.silverwall.nocubessky.planet.PlanetTestCommands;
+import dev.silverwall.nocubessky.planet.PlanetTestRuntime;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
@@ -17,12 +19,14 @@ public final class NoCubesSky implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        PlanetTestRuntime.initialize();
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                registerCommands(dispatcher)
-        );
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            registerCommands(dispatcher);
+            PlanetTestCommands.register(dispatcher);
+        });
     }
 
     private static String getVersion() {
@@ -37,7 +41,7 @@ public final class NoCubesSky implements ModInitializer {
                 .then(CommandManager.literal("info").executes(context -> {
                     context.getSource().sendFeedback(
                             () -> Text.literal("No Cube's Sky v" + getVersion()
-                                    + " | Minecraft 1.20.1 | Fabric | Flat square planets: planned"),
+                                    + " | Minecraft 1.20.1 | Fabric | Flat square planets: prototype"),
                             false
                     );
                     return 1;

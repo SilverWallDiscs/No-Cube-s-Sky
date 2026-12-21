@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del documento:** planificación; ninguna fase está implementada ni se considera completada.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Primer prototipo de la Fase 2 disponible en `0.2.0`, pendiente de validación dentro del juego.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -232,6 +232,9 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 ### Fase 2 — Laboratorio de compatibilidad y prototipos críticos
 
 **Objetivo:** comprobar los límites reales del motor antes de tomar decisiones irreversibles.
+
+**Progreso del prototipo inicial (versión `0.2.0`):** se añadió una sesión temporal de superficie cuadrada de 512×512 bloques, centrada en la posición del jugador, con wrap-around de los cuatro bordes y esquinas ejecutado en el servidor. Comandos: `/ncs planet test`, `/ncs planet edge <direction>`, `/ncs planet status` y `/ncs planet exit`. La sesión se limpia al desconectar o cerrar el servidor. Incluye pruebas unitarias de la matemática de límites. **La casilla de cruce de borde permanece pendiente** hasta comprobar la transición en cliente y servidor dedicado. Esto no implementa aún generación periódica ni un planeta persistente.
+
 
 Crear prototipos aislados para:
 
