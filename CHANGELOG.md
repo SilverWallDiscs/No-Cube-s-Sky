@@ -2,6 +2,21 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.5.0] - 2026-12-21
+
+### Added
+- Registered the native no-cubes-sky:periodic_planet BiomeSource and no-cubes-sky:square_planet ChunkGenerator codecs for Minecraft 1.20.1.
+- Added the No Cube's Sky: Square Planet world preset, visible in the world creation screen.
+- Generated chunks now receive the periodic height field and six-profile surface palette directly from Minecraft's chunk-generation pipeline.
+- Added /ncs worldgen to report whether the current world is using the native square-planet generator.
+
+### Notes
+- The preset uses a 256-block horizontal period, a fixed prototype seed and the standard Overworld vertical range.
+- Six existing vanilla biome registry entries are used as profile representatives; no new custom Biome definitions are registered yet.
+- Caves are disabled; full planet streaming, per-planet persistence and automatic boundary teleportation remain future work.
+- Phase 2 remains open until the new preset and dedicated-server behavior are validated in-game.
+
+
 ## [0.4.1] - 2026-12-21
 
 ### Fixed

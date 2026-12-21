@@ -8,14 +8,15 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.4.1**
+- Version: **0.5.0** (MAJOR.MINOR.PATCH)
 
-All planets are designed as flat, finite, square surfaces. The planned surface topology connects north to south and east to west, while universe identity, planet storage and local Minecraft coordinates remain separate systems.
+All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
 ## Requirements
 
 - Java 17 (JDK)
-- Internet access on first build, to download Gradle and Minecraft/Fabric dependencies
+- Fabric Loader and Fabric API for Minecraft 1.20.1
+- Internet access on first build to download Gradle and Minecraft/Fabric dependencies
 
 ## Build
 
@@ -23,42 +24,60 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.4.1.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.5.0.jar`.
 
-The lightweight launchers use Gradle 8.7. If Gradle is available on `PATH`, they use that installation; otherwise, they download Gradle 8.7 and verify its published SHA-256 checksum.
+The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
-## Install and smoke test
+## Install
 
 1. Install Fabric Loader for Minecraft 1.20.1 and Fabric API 0.92.13+1.20.1.
 2. Put the mod JAR into the instance's `mods` folder.
-3. Start a new single-player Overworld or a dedicated server.
-4. Run `/ncs info`.
-5. Confirm that chat reports No Cube's Sky version `0.4.1`.
+3. Start Minecraft and create a **new disposable test world**.
+4. In the world creation screen, select **No Cube's Sky: Square Planet** as the world preset.
+5. Enter the world and run `/ncs info` and `/ncs worldgen`.
 
-## Square-planet terrain prototype (0.4.1)
+The world preset installs the native `no-cubes-sky:square_planet` `ChunkGenerator` and `no-cubes-sky:periodic_planet` `BiomeSource` for the Overworld. Nether and End remain vanilla. Existing worlds are not converted by installing the mod.
 
-**Use a disposable test world.** The generator creates a 256x256 floating test surface in the Overworld at the middle of the world's vertical range. It writes normal Minecraft blocks into that area and does not restore blocks if the test is abandoned. It does not intentionally modify terrain at the world's normal surface height.
+## Native square-planet world generation (0.5.0)
 
-1. Run `/ncs planet test` to create a temporary square session around your position.
-2. Run `/ncs planet biome` to preview the terrain profile and climate at your current position.
-3. Run `/ncs planet generate` to generate the terrain. One chunk is processed per server tick and progress messages are sent.
-4. Explore the surface. The six material profiles are Ocean, Grassland, Desert, Tundra, Highlands and Wetland. They are derived from deterministic periodic temperature/moisture fields plus the periodic height field.
-5. Use `/ncs planet edge east`, then walk across the border. Repeat with `west`, `north`, `south` and a diagonal. Use `/ncs planet biome` on either side to compare the profile and climate values.
-6. Run `/ncs planet exit` to disable wrapping. The generated blocks remain in the save.
+The native generator creates terrain directly while Minecraft generates chunks; it no longer relies only on the earlier block-placement materializer. The default preset uses a 256-block horizontal period, a fixed prototype seed, and the existing periodic terrain/climate sampler. The vertical range is the standard Overworld range (-64 through 319), with a flat bedrock floor and sea level 60.
 
-The test sampler uses the Overworld seed plus a fixed mod salt. The temporary session is cleared when you disconnect or stop the server. The generated blocks are ordinary saved world blocks, but the planet's logical identity and generation state are not yet persisted.
+The `BiomeSource` maps six deterministic terrain profiles to existing vanilla biome registry entries in this order:
 
-### Current limitations
+1. Ocean → `minecraft:ocean`
+2. Grassland → `minecraft:plains`
+3. Desert → `minecraft:desert`
+4. Tundra → `minecraft:snowy_plains`
+5. Highlands → `minecraft:windswept_hills`
+6. Wetland → `minecraft:swamp`
 
-- Terrain profiles are not yet registered Minecraft biomes, and the project does not yet provide a native `BiomeSource`.
-- The materializer is not yet a registered vanilla/Fabric `ChunkGenerator`.
-- The test surface uses one climate model and one sea level.
-- Caves, ores, structures, weather, flora/fauna and planet-specific resources are not implemented.
-- Test the prototype in a new world; generated terrain is not automatically removed by `/ncs planet exit`.
+These are native biome selections, but this release does **not** register six new custom `Biome` definitions. The terrain profile and biome selection use the periodic sample fields; the biome list order is part of the preset codec contract.
+
+### Test commands
+
+- `/ncs info` — report the mod version.
+- `/ncs worldgen` — report whether the active world uses the native square-planet generator and its period.
+- `/ncs planet test` — enable the separate temporary wrap-around test session.
+- `/ncs planet biome` — inspect the temporary session's sampled terrain profile and climate.
+- `/ncs planet generate` — run the older 256×256 floating-surface materializer in the Overworld.
+- `/ncs planet edge east|west|north|south` — move to an edge of the temporary wrap-around test area.
+- `/ncs planet status` — inspect the temporary test session.
+- `/ncs planet exit` — disable the temporary wrap-around session.
+
+**Important:** the native chunk generator samples the repeating planet pattern in world coordinates; the separate `/ncs planet test` command enables the existing player edge-wrapping prototype. Native worldgen does not yet automatically teleport players across the planet boundary.
+
+## Current limitations
+
+- The world preset uses a fixed prototype seed and a 256-block period; per-world/per-planet seed management is not implemented yet.
+- The six profiles reuse vanilla biome entries; new biome definitions and custom biome effects are not registered.
+- Caves are disabled in the custom generator. Surface decoration, ores, structures, weather and planet-specific resources are not yet implemented as planet-owned systems.
+- Height is fixed to the standard Overworld range (-64..319).
+- Planet identity, chunk storage by planet, planet streaming, orbital travel and interplanetary flight are not implemented.
+- The old floating materializer writes ordinary blocks into an existing Overworld and does not restore them on `/ncs planet exit`. Avoid running it in a world you care about.
 
 ## Semantic versioning
 
-The project uses strict **MAJOR.MINOR.PATCH** versions. See [docs/VERSIONING.md](docs/VERSIONING.md).
+Strict **MAJOR.MINOR.PATCH** versioning is required. See [docs/VERSIONING.md](docs/VERSIONING.md).
 
 ## Roadmap
 

@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve periódico y perfiles climáticos de la Fase 2 disponibles en `0.4.1`, pendientes de validación dentro del juego.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; pendientes de validación manual en cliente y servidor dedicado.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -233,14 +233,15 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 
 **Objetivo:** comprobar los límites reales del motor antes de tomar decisiones irreversibles.
 
-**Progreso de prototipos (`0.2.0`–`0.4.0`):**
+**Progreso de prototipos (`0.2.0`–`0.5.0`):**
 
 - `0.2.0`: sesión temporal de límites cuadrados y cruce de bordes en servidor.
 - `0.3.0`: sampler determinista de altura con ruido periódico en ambos ejes y materializador de una superficie de 256×256 bloques en el Overworld.
-- `0.4.0`: campos periódicos de temperatura y humedad; selección reproducible de seis perfiles de superficie: océano, pradera, desierto, tundra, tierras altas y humedal. Cada perfil utiliza una paleta de bloques propia y se determina usando el mismo muestreo periódico en los bordes.
-- Comandos: `/ncs planet test`, `generate`, `biome`, `edge`, `status` y `exit`.
+- `0.4.0`–`0.4.1`: campos periódicos de temperatura y humedad; seis perfiles de superficie con paletas propias y pruebas de igualdad matemática en los bordes.
+- `0.5.0`: `PeriodicPlanetBiomeSource` registrado y `SquarePlanetChunkGenerator` registrado mediante codecs nativos; preset seleccionable **No Cube's Sky: Square Planet**; los chunks nuevos se generan directamente con la altura y paleta climática periódicas.
+- Comandos: `/ncs info`, `/ncs worldgen`, `/ncs planet test`, `generate`, `biome`, `edge`, `status` y `exit`.
 
-**Límite de alcance:** estos perfiles son un sistema propio de clasificación y materiales, todavía no biomas registrados de Minecraft ni un `BiomeSource` nativo. El materializador tampoco es aún un `ChunkGenerator` registrado. La sesión se limpia al desconectar, pero los bloques generados permanecen en el mundo. No se cierra la Fase 2 hasta probar continuidad visual, cruces de bordes y servidor dedicado.
+**Límites de alcance:** la nueva BiomeSource mapea los seis perfiles a entradas de biomas vanilla, no registra seis biomas nuevos. El preset usa un período de 256 bloques y semilla de prototipo fija; el rango vertical es -64..319. Las cuevas están desactivadas. La generación nativa no implementa todavía teleportación automática al cruzar los bordes, guardado por identidad de planeta, streaming, estructuras propias ni viaje espacial. El antiguo materializador temporal sigue siendo una herramienta separada. **La Fase 2 permanece abierta** hasta comprobar visualmente el preset, la repetición de terreno, los bordes, la persistencia y un servidor dedicado.
 
 
 Crear prototipos aislados para:

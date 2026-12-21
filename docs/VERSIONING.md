@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.4.1** — patch release fixing the long seed literal in the new biome sampler test; includes the 0.4.0 periodic climate and terrain profiles.
+**0.5.0** — minor release adding a registered native periodic BiomeSource, square-planet ChunkGenerator, and selectable world preset. The release remains a prototype pending manual in-game and dedicated-server tests.
 
 ## Release checklist
 

@@ -4,6 +4,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import dev.silverwall.nocubessky.core.SemanticVersion;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.planet.PlanetTestRuntime;
+import dev.silverwall.nocubessky.worldgen.PlanetWorldgen;
+import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
@@ -19,6 +21,7 @@ public final class NoCubesSky implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
         String version = getVersion();
         SemanticVersion.parse(version);
@@ -45,6 +48,30 @@ public final class NoCubesSky implements ModInitializer {
                             false
                     );
                     return 1;
-                })));
+                }))
+                .then(CommandManager.literal("worldgen").executes(context -> showWorldgen(context.getSource()))));
+    }
+
+    private static int showWorldgen(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        var generator = player.getServerWorld().getChunkManager().getChunkGenerator();
+        if (generator instanceof SquarePlanetChunkGenerator planetGenerator) {
+            source.sendFeedback(
+                    () -> Text.literal("Native square-planet ChunkGenerator active | period="
+                            + planetGenerator.getPlanetSize() + " blocks | height=-64..319"),
+                    false
+            );
+        } else {
+            source.sendFeedback(
+                    () -> Text.literal("Native square-planet generator is not active in this world. Current generator: "
+                            + generator.getClass().getSimpleName()),
+                    false
+            );
+        }
+        return 1;
     }
 }

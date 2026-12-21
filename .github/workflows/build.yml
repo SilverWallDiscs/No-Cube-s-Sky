@@ -56,6 +56,11 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PlanetTerrainChunkGenerator.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PeriodicPlanetBiomeSampler.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PlanetBiomeProfile.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/worldgen/PeriodicPlanetBiomeSource.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/worldgen/SquarePlanetChunkGenerator.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/worldgen/PlanetWorldgen.class'
+          jar tf "$jar_file" | grep -Fq 'data/no-cubes-sky/worldgen/world_preset/square_planet.json'
+          jar tf "$jar_file" | grep -Fq 'data/minecraft/tags/worldgen/world_preset/normal.json'
           unzip -p "$jar_file" fabric.mod.json | grep -Fq "\"version\": \"${MOD_VERSION}\""
           sha256sum "$jar_file" | tee "${jar_file}.sha256"
       - name: Upload build artifact

@@ -1,0 +1,44 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "minecraft:overworld",
+      "generator": {
+        "type": "no-cubes-sky:square_planet",
+        "biome_source": {
+          "type": "no-cubes-sky:periodic_planet",
+          "biomes": [
+            "minecraft:ocean",
+            "minecraft:plains",
+            "minecraft:desert",
+            "minecraft:snowy_plains",
+            "minecraft:windswept_hills",
+            "minecraft:swamp"
+          ],
+          "planet_size": 256,
+          "seed": 5639442827232166222
+        }
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:nether"
+        },
+        "settings": "minecraft:nether"
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:the_end"
+        },
+        "settings": "minecraft:end"
+      }
+    }
+  }
+}
