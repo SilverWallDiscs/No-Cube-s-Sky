@@ -208,7 +208,7 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 
 **Objetivo:** tener un mod instalable y una cadena de compilación reproducible.
 
-**Progreso de implementación:** código y configuración inicial añadidos en la versión `0.1.0`. El JAR y el estado de CI solo se considerarán verificados después de completar la primera ejecución del workflow. Las pruebas de arranque dentro del cliente y del servidor dedicado siguen pendientes.
+**Progreso de implementación:** versión `0.1.0` construida correctamente en CI run #4 (`50882478896`). `./gradlew build`, pruebas unitarias, validación de metadata, verificación del JAR y publicación del artifact finalizaron correctamente. SHA-256 del JAR: `ef8b3422bd90c8abb6966eb197d5fde1b5f2e84a6b683f1d2e6adaa5bf6b202b`. Las pruebas de arranque dentro del cliente y del servidor dedicado siguen pendientes; por eso la fase aún no se declara totalmente cerrada.
 
 - [x] Crear proyecto Fabric para Minecraft 1.20.1.
 - [x] Configurar Gradle 8.7, Loom 1.6.12 y repositorios.
@@ -216,7 +216,7 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 - [x] Registrar metadata, nombre, licencia, entrypoints y dependencias.
 - [x] Crear estructura inicial de paquetes y separar código común del cliente.
 - [x] Añadir GitHub Actions para compilar y probar en push, pull request y ejecución manual.
-- [ ] Publicar JAR de CI como artifact (pendiente de la primera ejecución aprobada).
+- [x] Publicar JAR de CI como artifact (`no-cubes-sky-0.1.0`; CI run #4 aprobado).
 - [x] Añadir verificación de metadata y formato SemVer.
 - [x] Añadir pruebas unitarias del parser/ordenador MAJOR.MINOR.PATCH.
 - [x] Documentar build, instalación, smoke test y política de versionado.
