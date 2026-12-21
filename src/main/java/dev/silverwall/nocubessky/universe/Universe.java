@@ -11,7 +11,7 @@ import java.util.UUID;
  * independent of Minecraft BlockPos values.
  */
 public record Universe(UUID id, String name, long seed, int schemaVersion, List<Galaxy> galaxies) {
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     public Universe {
         Objects.requireNonNull(id, "id");
@@ -49,13 +49,24 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         String planetPath = systemPath + "/planet/prototype";
         String moonPath = planetPath + "/moon/prototype";
 
-        Region initialRegion = new Region(
-                stableId(worldSeed, planetPath + "/sector/0,0/region/0,0"),
-                0, 0, 1
-        );
+        List<Region> initialRegions = new ArrayList<>();
+        int regionsPerAxis = 256 / 64;
+        for (int regionX = 0; regionX < regionsPerAxis; regionX++) {
+            for (int regionZ = 0; regionZ < regionsPerAxis; regionZ++) {
+                String regionPath = planetPath + "/sector/0,0/region/" + regionX + "," + regionZ;
+                initialRegions.add(new Region(
+                        stableId(worldSeed, regionPath),
+                        regionX,
+                        regionZ,
+                        1
+                ));
+            }
+        }
         Sector initialSector = new Sector(
                 stableId(worldSeed, planetPath + "/sector/0,0"),
-                0, 0, List.of(initialRegion)
+                0,
+                0,
+                initialRegions
         );
 
         long planetSeed = primaryPlanetSeed;
@@ -110,6 +121,24 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
     }
 
     /**
+     * Resolves the primary planet's logical universe position from the galaxy,
+     * star-system and orbital coordinate frames. The result is measured in light-years.
+     */
+    public UniversePosition primaryPlanetUniversePosition() {
+        return primaryGalaxy().position()
+                .add(primarySystem().position())
+                .add(primaryPlanet().orbit().offsetFromFocus());
+    }
+
+    public UniversePosition primaryMoonUniversePosition() {
+        if (primaryPlanet().moons().isEmpty()) {
+            throw new IllegalStateException("The primary planet has no moon.");
+        }
+        Universe.Moon moon = primaryPlanet().moons().get(0);
+        return primaryPlanetUniversePosition().add(moon.orbit().offsetFromFocus());
+    }
+
+    /**
      * Returns a copy whose primary planet seed matches the active chunk generator.
      * Stable object identities and the universe seed are intentionally preserved.
      */
@@ -136,6 +165,7 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         StarSystem updatedSystem = new StarSystem(
                 currentSystem.id(),
                 currentSystem.name(),
+                currentSystem.position(),
                 currentSystem.primaryStar(),
                 planets
         );
@@ -146,6 +176,7 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         Galaxy updatedGalaxy = new Galaxy(
                 currentGalaxy.id(),
                 currentGalaxy.name(),
+                currentGalaxy.position(),
                 systems
         );
 
@@ -188,10 +219,15 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         return normalized;
     }
 
-    public record Galaxy(UUID id, String name, List<StarSystem> starSystems) {
+    public record Galaxy(UUID id, String name, UniversePosition position, List<StarSystem> starSystems) {
+        public Galaxy(UUID id, String name, List<StarSystem> starSystems) {
+            this(id, name, UniversePosition.ORIGIN, starSystems);
+        }
+
         public Galaxy {
             Objects.requireNonNull(id, "id");
             name = requireName(name, "galaxy");
+            Objects.requireNonNull(position, "position");
             starSystems = List.copyOf(Objects.requireNonNull(starSystems, "starSystems"));
             if (starSystems.isEmpty()) {
                 throw new IllegalArgumentException("A galaxy must contain at least one star system.");
@@ -199,10 +235,21 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
         }
     }
 
-    public record StarSystem(UUID id, String name, Star primaryStar, List<Planet> planets) {
+    public record StarSystem(
+            UUID id,
+            String name,
+            UniversePosition position,
+            Star primaryStar,
+            List<Planet> planets
+    ) {
+        public StarSystem(UUID id, String name, Star primaryStar, List<Planet> planets) {
+            this(id, name, UniversePosition.ORIGIN, primaryStar, planets);
+        }
+
         public StarSystem {
             Objects.requireNonNull(id, "id");
             name = requireName(name, "star system");
+            Objects.requireNonNull(position, "position");
             Objects.requireNonNull(primaryStar, "primaryStar");
             planets = List.copyOf(Objects.requireNonNull(planets, "planets"));
             if (planets.isEmpty()) {
@@ -253,7 +300,8 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
     }
 
     /**
-     * Orbital values use normalized project units, not Minecraft blocks or SI units.
+     * Orbital values use astronomical units (AU). Phase is the true-anomaly
+     * angle in the local X/Z orbital plane; inclination rotates the plane around X.
      */
     public record Orbit(
             double semiMajorAxis,
@@ -271,6 +319,17 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
             if (!Double.isFinite(inclinationRadians) || !Double.isFinite(phaseRadians)) {
                 throw new IllegalArgumentException("Orbit angles must be finite.");
             }
+        }
+
+        public UniversePosition offsetFromFocus() {
+            double radiusAu = semiMajorAxis * (1.0 - eccentricity * eccentricity)
+                    / (1.0 + eccentricity * Math.cos(phaseRadians));
+            double planarX = radiusAu * Math.cos(phaseRadians);
+            double planarZ = radiusAu * Math.sin(phaseRadians);
+            double xAu = planarX;
+            double yAu = planarZ * Math.sin(inclinationRadians);
+            double zAu = planarZ * Math.cos(inclinationRadians);
+            return UniversePosition.fromAstronomicalUnits(xAu, yAu, zAu);
         }
     }
 

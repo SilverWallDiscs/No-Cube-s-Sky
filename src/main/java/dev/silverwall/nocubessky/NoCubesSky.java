@@ -2,10 +2,15 @@ package dev.silverwall.nocubessky;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.silverwall.nocubessky.core.SemanticVersion;
+import dev.silverwall.nocubessky.coordinates.MinecraftBlockPosition;
+import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
+import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
+import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.planet.PlanetTestRuntime;
 import dev.silverwall.nocubessky.universe.Universe;
 import dev.silverwall.nocubessky.universe.UniverseSavedData;
+import dev.silverwall.nocubessky.universe.UniversePosition;
 import dev.silverwall.nocubessky.worldgen.PlanetWorldgen;
 import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
@@ -14,8 +19,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Locale;
 
 public final class NoCubesSky implements ModInitializer {
     public static final String MOD_ID = "no-cubes-sky";
@@ -55,7 +63,11 @@ public final class NoCubesSky implements ModInitializer {
                 .then(CommandManager.literal("universe")
                         .executes(context -> showUniverse(context.getSource()))
                         .then(CommandManager.literal("planet")
-                                .executes(context -> showPrimaryPlanet(context.getSource())))));
+                                .executes(context -> showPrimaryPlanet(context.getSource())))
+                        .then(CommandManager.literal("coordinates")
+                                .executes(context -> showUniverseCoordinates(context.getSource())))
+                        .then(CommandManager.literal("catalog")
+                                .executes(context -> showUniverseCatalog(context.getSource())))));
     }
 
     private static int showUniverse(ServerCommandSource source) {
@@ -105,8 +117,93 @@ public final class NoCubesSky implements ModInitializer {
                 + " | regions=" + regionCount
                 + " | native-worldgen=" + nativeGenerator
                 + " | worldgen-seed-match=" + worldgenSeedMatches
-                + " | orbit-unit=normalized";
+                + " | orbit-unit=AU";
         source.sendFeedback(() -> Text.literal(message), false);
+        return 1;
+    }
+
+    private static int showUniverseCoordinates(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        Universe.Planet planet = universe.primaryPlanet();
+        BlockPos minecraftPosition = player.getBlockPos();
+        PlanetLocalPosition local = PlanetCoordinateMapper.fromMinecraftBlock(
+                minecraftPosition.getX(),
+                minecraftPosition.getY(),
+                minecraftPosition.getZ(),
+                planet.size()
+        );
+        PlanetGridAddress address = PlanetCoordinateMapper.addressOf(local);
+        MinecraftBlockPosition nearestBlock = PlanetCoordinateMapper.toNearestMinecraftBlock(
+                local,
+                minecraftPosition.getX(),
+                minecraftPosition.getY(),
+                minecraftPosition.getZ()
+        );
+        UniversePosition global = universe.primaryPlanetUniversePosition();
+
+        String message = String.format(
+                Locale.ROOT,
+                "Planet coordinates | minecraft=(%d,%d,%d) | local=(%d,%d,%d)/%d"
+                        + " | nearest-copy=(%d,%d,%d) | sector=(%d,%d) region=(%d,%d)"
+                        + " | universe=(%.9f,%.9f,%.9f) ly",
+                minecraftPosition.getX(), minecraftPosition.getY(), minecraftPosition.getZ(),
+                local.x(), local.y(), local.z(), local.planetSize(),
+                nearestBlock.x(), nearestBlock.y(), nearestBlock.z(),
+                address.sectorX(), address.sectorZ(), address.regionX(), address.regionZ(),
+                global.xLightYears(), global.yLightYears(), global.zLightYears()
+        );
+        source.sendFeedback(() -> Text.literal(message), false);
+        return 1;
+    }
+
+    private static int showUniverseCatalog(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        int bodies = 0;
+        source.sendFeedback(
+                () -> Text.literal("Universe catalogue: " + universe.name() + " | galaxies="
+                        + universe.galaxies().size() + " | schema=" + universe.schemaVersion()),
+                false
+        );
+        for (Universe.Galaxy galaxy : universe.galaxies()) {
+            source.sendFeedback(() -> Text.literal("Galaxy: " + galaxy.name() + " | id=" + galaxy.id()
+                    + " | systems=" + galaxy.starSystems().size()), false);
+            for (Universe.StarSystem system : galaxy.starSystems()) {
+                source.sendFeedback(() -> Text.literal("  System: " + system.name()
+                        + " | star=" + system.primaryStar().name()
+                        + " | planets=" + system.planets().size()
+                        + " | offset=(" + system.position().xLightYears()
+                        + "," + system.position().yLightYears()
+                        + "," + system.position().zLightYears() + ") ly"), false);
+                for (Universe.Planet planet : system.planets()) {
+                    bodies++;
+                    source.sendFeedback(() -> Text.literal("    Planet: " + planet.name()
+                            + " | id=" + planet.id()
+                            + " | size=" + planet.size()
+                            + " | moons=" + planet.moons().size()
+                            + " | seed=" + planet.seed()), false);
+                    bodies += planet.moons().size();
+                    for (Universe.Moon moon : planet.moons()) {
+                        source.sendFeedback(() -> Text.literal("      Moon: " + moon.name()
+                                + " | id=" + moon.id()
+                                + " | seed=" + moon.seed()), false);
+                    }
+                }
+            }
+        }
+        int bodyCount = bodies;
+        source.sendFeedback(() -> Text.literal("Catalogue entries listed: " + bodyCount), false);
         return 1;
     }
 

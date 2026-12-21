@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.7.1** — patch release fixing the test compilation issue in the 0.7.0 seed-link/migration work by extracting migration rules into a pure-Java helper. The migration and seed-consistency code is now covered by unit tests; manual save/reload and dedicated-server validation remain pending.
+**0.8.0** — minor release adding logical universe coordinates in light-years, AU-based planet/moon orbital offsets, planet-local X/Z wrapping, sector/region addressing, catalogue inspection commands, and data/schema version 3 migration. Manual save/reload and dedicated-server validation remain pending.
 
 ## Release checklist
 

@@ -2,6 +2,26 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.8.0] - 2026-12-21
+
+### Added
+- Added persisted galaxy and star-system logical positions measured in light-years.
+- Added explicit AU orbital offsets and conversion of planet/moon positions into the universe light-year coordinate frame.
+- Added planet-local coordinate mapping with periodic X/Z wrapping and vertical Y preservation.
+- Added deterministic sector/region addressing for a 256-block sector grid subdivided into 64-block regions.
+- Added `/ncs universe coordinates` to inspect Minecraft-to-planet coordinates, surface address and logical universe position.
+- Added `/ncs universe catalog` to list the persisted universe hierarchy.
+- Added unit tests for light-year/astronomical-unit conversions, coordinate wrapping, negative world coordinates, nearest periodic copies, grid addresses and schema migration.
+
+### Changed
+- Increased universe schema and PersistentState data versions to 3. Version-1/2 catalogues migrate while preserving stable identities and the saved worldgen seed; absent legacy positions default to the origin.
+- Replaced the ambiguous normalized orbital unit with astronomical units (AU).
+
+### Notes
+- The prototype still contains one galaxy/system/planet. Discovery state, multiple-planet generation, orbital simulation and per-planet region chunk storage remain future work.
+- In-game save/reload and dedicated-server persistence checks are still pending.
+
+
 ## [0.7.1] - 2026-12-21
 
 ### Fixed

@@ -9,7 +9,7 @@ import java.util.Objects;
  * rules can be unit-tested independently from the game runtime.</p>
  */
 public final class UniverseMigration {
-    public static final int CURRENT_DATA_VERSION = 2;
+    public static final int CURRENT_DATA_VERSION = 3;
     private static final int MIN_SUPPORTED_DATA_VERSION = 1;
 
     private UniverseMigration() {

@@ -113,6 +113,7 @@ public final class UniverseSavedData extends PersistentState {
         NbtCompound nbt = new NbtCompound();
         nbt.putUuid("id", galaxy.id());
         nbt.putString("name", galaxy.name());
+        writePosition(nbt, galaxy.position());
         NbtList systems = new NbtList();
         for (Universe.StarSystem system : galaxy.starSystems()) {
             systems.add(writeSystem(system));
@@ -127,13 +128,19 @@ public final class UniverseSavedData extends PersistentState {
         for (int index = 0; index < list.size(); index++) {
             systems.add(readSystem(list.getCompound(index)));
         }
-        return new Universe.Galaxy(requireUuid(nbt, "id"), nbt.getString("name"), systems);
+        return new Universe.Galaxy(
+                requireUuid(nbt, "id"),
+                nbt.getString("name"),
+                readPosition(nbt),
+                systems
+        );
     }
 
     private static NbtCompound writeSystem(Universe.StarSystem system) {
         NbtCompound nbt = new NbtCompound();
         nbt.putUuid("id", system.id());
         nbt.putString("name", system.name());
+        writePosition(nbt, system.position());
         nbt.put("primary_star", writeStar(system.primaryStar()));
         NbtList planets = new NbtList();
         for (Universe.Planet planet : system.planets()) {
@@ -152,8 +159,32 @@ public final class UniverseSavedData extends PersistentState {
         return new Universe.StarSystem(
                 requireUuid(nbt, "id"),
                 nbt.getString("name"),
+                readPosition(nbt),
                 readStar(nbt.getCompound("primary_star")),
                 planets
+        );
+    }
+
+    private static void writePosition(NbtCompound nbt, UniversePosition position) {
+        nbt.putDouble("position_x_ly", position.xLightYears());
+        nbt.putDouble("position_y_ly", position.yLightYears());
+        nbt.putDouble("position_z_ly", position.zLightYears());
+    }
+
+    /**
+     * Version 1/2 catalogues did not store spatial coordinates. Missing fields
+     * deliberately migrate to the origin rather than inventing world positions.
+     */
+    private static UniversePosition readPosition(NbtCompound nbt) {
+        if (!nbt.contains("position_x_ly")
+                && !nbt.contains("position_y_ly")
+                && !nbt.contains("position_z_ly")) {
+            return UniversePosition.ORIGIN;
+        }
+        return new UniversePosition(
+                nbt.getDouble("position_x_ly"),
+                nbt.getDouble("position_y_ly"),
+                nbt.getDouble("position_z_ly")
         );
     }
 

@@ -60,6 +60,50 @@ class UniverseTest {
     }
 
     @Test
+    void primaryPlanetAndMoonResolveIntoLightYearCoordinates() {
+        Universe universe = Universe.createPrototype(42L);
+        UniversePosition planetPosition = universe.primaryPlanetUniversePosition();
+        UniversePosition moonPosition = universe.primaryMoonUniversePosition();
+
+        assertTrue(planetPosition.xLightYears() > 0.0);
+        assertTrue(moonPosition.distanceTo(planetPosition) > 0.0);
+        assertTrue(moonPosition.distanceTo(planetPosition) < 0.001);
+    }
+
+    @Test
+    void galaxyAndSystemOffsetsComposeWithoutMinecraftBlockCoordinates() {
+        Universe prototype = Universe.createPrototype(42L);
+        Universe.StarSystem originalSystem = prototype.primarySystem();
+        Universe.Galaxy originalGalaxy = prototype.primaryGalaxy();
+        UniversePosition galaxyOffset = new UniversePosition(12.5, -2.0, 4.0);
+        UniversePosition systemOffset = new UniversePosition(0.25, 0.5, -0.75);
+
+        Universe.StarSystem placedSystem = new Universe.StarSystem(
+                originalSystem.id(),
+                originalSystem.name(),
+                systemOffset,
+                originalSystem.primaryStar(),
+                originalSystem.planets()
+        );
+        Universe.Galaxy placedGalaxy = new Universe.Galaxy(
+                originalGalaxy.id(),
+                originalGalaxy.name(),
+                galaxyOffset,
+                java.util.List.of(placedSystem)
+        );
+        Universe placed = new Universe(
+                prototype.id(),
+                prototype.name(),
+                prototype.seed(),
+                prototype.schemaVersion(),
+                java.util.List.of(placedGalaxy)
+        );
+
+        UniversePosition global = placed.primaryPlanetUniversePosition();
+        assertEquals(galaxyOffset.add(systemOffset).add(placed.primaryPlanet().orbit().offsetFromFocus()), global);
+    }
+
+    @Test
     void prototypeContainsTheExpectedLogicalHierarchy() {
         Universe universe = Universe.createPrototype(42L);
         Universe.Galaxy galaxy = universe.primaryGalaxy();
@@ -71,7 +115,7 @@ class UniverseTest {
         assertEquals(1, system.planets().size());
         assertEquals(1, planet.moons().size());
         assertEquals(1, planet.sectors().size());
-        assertEquals(1, planet.sectors().get(0).regions().size());
+        assertEquals(16, planet.sectors().get(0).regions().size());
         assertEquals("periodic_surface", planet.generatorProfile());
         assertEquals(256, planet.size());
 
@@ -83,8 +127,10 @@ class UniverseTest {
         identities.add(planet.id());
         identities.add(planet.moons().get(0).id());
         identities.add(planet.sectors().get(0).id());
-        identities.add(planet.sectors().get(0).regions().get(0).id());
-        assertEquals(8, identities.size(), "Every prototype object must have a stable unique identity.");
+        for (Universe.Region region : planet.sectors().get(0).regions()) {
+            identities.add(region.id());
+        }
+        assertEquals(23, identities.size(), "Every prototype object and all 16 regions must have a stable unique identity.");
     }
 
     @Test

@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.7.1** (MAJOR.MINOR.PATCH)
+- Version: **0.8.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.7.1.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.8.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -75,22 +75,24 @@ These are native biome selections, but this release does **not** register six ne
 - Planet identity, chunk storage by planet, planet streaming, orbital travel and interplanetary flight are not implemented.
 - The old floating materializer writes ordinary blocks into an existing Overworld and does not restore them on `/ncs planet exit`. Avoid running it in a world you care about.
 
-## Persistent universe catalogue (0.7.1)
+## Persistent universe catalogue and coordinates (0.8.0)
 
 The first persistent universe model is created lazily when a player runs `/ncs universe`. It is stored through the Overworld's persistent-state manager, so the catalogue belongs to the save and is shared logically across dimensions.
 
-The hierarchy is **Universe → Galaxy → StarSystem → Star → Planet → Moon**, with normalized orbital parameters and an initial **Sector → Region** address. Stable UUIDs are derived from the Minecraft world's seed and each object's logical path. The universe identity/seed remains tied to the save; the primary planet's `seed` now records the exact value configured in the active native `PeriodicPlanetBiomeSource` / `SquarePlanetChunkGenerator`.
+The hierarchy is **Universe → Galaxy → StarSystem → Star → Planet → Moon**, with a **Sector → Region** surface address. Galaxy and star-system positions are persisted in a separate logical coordinate frame measured in light-years (ly); planet and moon orbits use astronomical units (AU), converted to light-years when computing their universe position. These values are never represented as giant Minecraft block coordinates. Stable UUIDs are derived from the Minecraft world's seed and each object's logical path. The universe identity/seed remains tied to the save; the primary planet's `seed` records the exact value configured in the active native `PeriodicPlanetBiomeSource` / `SquarePlanetChunkGenerator`.
 
 `/ncs universe planet` reports `worldgen-seed-match=true` when the stored primary-planet seed agrees with the active generator. `/ncs worldgen` reports the same link alongside the configured seed. If a version-2 save and its current generator disagree, the mod warns and preserves the stored value instead of silently rewriting it.
 
-The `PersistentState` format is now version 2. Existing version-1 catalogues are migrated once by copying the currently configured generator seed into the primary planet record, while preserving the planet and universe UUIDs. The generator's configured seed itself is not changed, so previously generated chunks retain their original terrain. The migration rule lives in the pure-Java `UniverseMigration` helper and has unit tests for legacy data, schema migration and mismatched version-2 seeds.
+The `PersistentState` format is now version 3. Version-1 and version-2 catalogues are migrated while preserving universe and planet UUIDs. Missing galaxy/system coordinates are assigned the origin; the configured generator seed is retained as the primary planet generation seed. The pure-Java `UniverseMigration` helper tests the migration decisions without requiring Minecraft NBT classes in the test classpath.
 
 Commands:
 
 - `/ncs universe` — create or inspect the saved universe catalogue.
 - `/ncs universe planet` — inspect the primary planet, seed, surface size, generator profile, moons, sectors, regions and seed match.
+- `/ncs universe coordinates` — convert your current Minecraft block position into canonical planet-local X/Z, resolve its sector/region address and show the planet's logical universe position in light-years.
+- `/ncs universe catalog` — list the galaxies, systems, stars, planets and moons in the saved catalogue.
 
-This connects the first planet's persisted identity/seed record to the native worldgen configuration; it does not yet implement independent seed assignment for multiple planets, automatic generation switching, real orbital motion, or editing/discovery interfaces. Orbital values are normalized project units, not Minecraft blocks or physical-distance units.
+This connects the first planet's identity/seed record to native worldgen and establishes the coordinate contract. The current prototype still has one galaxy, one star system and one planet, and its world preset still supplies one configured prototype seed. Discovery state, dynamic orbit simulation, multi-planet generation switching and chunk storage keyed by planet/region remain future work.
 
 ## Semantic versioning
 

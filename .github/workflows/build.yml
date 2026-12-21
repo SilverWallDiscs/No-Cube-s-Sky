@@ -62,6 +62,10 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/Universe.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniverseSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniverseMigration.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniversePosition.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetCoordinateMapper.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetLocalPosition.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetGridAddress.class'
           jar tf "$jar_file" | grep -Fq 'data/no-cubes-sky/worldgen/world_preset/square_planet.json'
           jar tf "$jar_file" | grep -Fq 'data/minecraft/tags/worldgen/world_preset/normal.json'
           unzip -p "$jar_file" fabric.mod.json | grep -Fq "\"version\": \"${MOD_VERSION}\""

@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`. La migración de datos 1→2 tiene reglas puras con pruebas unitarias; siguen pendientes las pruebas manuales de guardado/recarga, cliente y servidor dedicado.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. Los catálogos data-version 1/2 migran a data-version 3; siguen pendientes las pruebas manuales de guardado/recarga, cliente y servidor dedicado.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -269,7 +269,7 @@ Crear prototipos aislados para:
 
 **Objetivo:** representar todo el universo con datos antes de renderizarlo o generarlo.
 
-**Progreso de implementación (0.6.0–0.7.1):** existe un modelo inmutable con jerarquía Universe/Galaxy/StarSystem/Star/Planet/Moon/Orbit/Sector/Region; UUID deterministas derivados del seed del mundo; y almacenamiento NBT mediante `PersistentState` en el Overworld. En `0.7.0`, la semilla de `Planet.seed` se inicializa/migra desde la semilla configurada en el `SquarePlanetChunkGenerator`, y los comandos `/ncs worldgen` y `/ncs universe planet` informan si coinciden. Los catálogos data-version 1 migran a data-version 2 conservando UUID y el terreno ya generado; la regla está aislada en `UniverseMigration` y probada con JUnit sin depender de clases NBT. Si un catálogo v2 no coincide con el worldgen actual, se conserva y se informa en el log. El guardado/recarga y servidor dedicado aún requieren prueba manual.
+**Progreso de implementación (0.6.0–0.8.0):** existe un modelo inmutable Universe/Galaxy/StarSystem/Star/Planet/Moon/Orbit/Sector/Region, UUID deterministas, persistencia NBT y enlace de semilla al generador nativo. `0.8.0` añade posiciones universales de galaxias/sistemas en años luz, offsets orbitales planeta/luna en AU, conversión entre coordenadas Minecraft y coordenadas locales periódicas, y direccionamiento sector/región. Los catálogos data-version 1/2 migran a data-version 3; los campos espaciales ausentes se inicializan al origen sin inventar distancias. `/ncs universe coordinates` y `/ncs universe catalog` permiten consultar la ubicación y jerarquía. El guardado/recarga y servidor dedicado aún requieren prueba manual.
 
 - [x] Crear Universe.
 - [x] Crear Galaxy.
@@ -282,14 +282,15 @@ Crear prototipos aislados para:
 - [x] Asignar identificadores estables e independientes del nombre visible.
 - [x] Crear jerarquía de pertenencia.
 - [x] Definir semillas deterministas.
-- [ ] Definir coordenadas universales y coordenadas locales.
-- [ ] Definir unidades y escalas.
-- [ ] Definir catálogo consultable de cuerpos celestes.
+- [x] Definir coordenadas universales (años luz) y coordenadas locales de superficie (bloques X/Z periódicos y Y vertical).
+- [x] Definir unidades y escalas: 1 bloque por unidad de superficie; posiciones astronómicas en ly; semi-eje orbital en AU.
+- [x] Definir catálogo consultable de cuerpos celestes y listarlo por jerarquía.
 - [ ] Definir estado de descubrimiento y exploración.
 - [x] Definir versión/schema de datos persistentes.
 - [x] Implementar migración de catálogo data-version 1 a 2 y esquema 1 a 2.
+- [x] Implementar migración de catálogo data-version 1/2 a 3 y esquema espacial 3.
 - [x] Vincular la semilla guardada del planeta principal con la semilla efectiva configurada en el generador nativo.
-- [ ] Crear comandos de debug para consultar galaxia, sistema, planeta y coordenadas.
+- [x] Crear comandos de debug para consultar galaxia, sistema, planeta y coordenadas (`/ncs universe catalog`, `/ncs universe coordinates`).
 
 **Criterios de aceptación:**
 
