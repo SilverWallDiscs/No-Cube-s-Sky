@@ -92,7 +92,7 @@ public final class NoCubesSky implements ModInitializer {
                         .then(CommandManager.literal("catalog")
                                 .executes(context -> showUniverseCatalog(context.getSource())))
                         .then(CommandManager.literal("discoveries")
-                                .executes(context -> showUniverseDiscoveries(context.getSource())))))
+                                .executes(context -> showUniverseDiscoveries(context.getSource()))))
                 .then(CommandManager.literal("storage")
                         .executes(context -> showPlanetChunkStorage(context.getSource()))
                         .then(CommandManager.literal("register")
