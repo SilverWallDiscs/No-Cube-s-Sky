@@ -25,7 +25,7 @@ public final class PlanetTestRuntime {
     public static void initialize() {
         ServerTickEvents.END_WORLD_TICK.register(PlanetTestRuntime::onEndWorldTick);
         ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> ACTIVE_SESSIONS.remove(handler.player.getUuid())
+                (handler, server) -> ACTIVE_SESSIONS.remove(handler.getPlayer().getUuid())
         );
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ACTIVE_SESSIONS.clear());
     }
