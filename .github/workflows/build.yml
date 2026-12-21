@@ -54,6 +54,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/SquarePlanetBounds.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PeriodicPlanetTerrain.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PlanetTerrainChunkGenerator.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PeriodicPlanetBiomeSampler.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/planet/PlanetBiomeProfile.class'
           unzip -p "$jar_file" fabric.mod.json | grep -Fq "\"version\": \"${MOD_VERSION}\""
           sha256sum "$jar_file" | tee "${jar_file}.sha256"
       - name: Upload build artifact

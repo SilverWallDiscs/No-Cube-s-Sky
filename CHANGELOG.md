@@ -2,6 +2,19 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.4.0] - 2026-12-21
+
+### Added
+- Periodic temperature and moisture fields for procedural square planets.
+- Six deterministic terrain profiles: ocean, grassland, desert, tundra, highlands and wetland.
+- Profile-specific surface and subsurface block palettes.
+- `/ncs planet biome` to inspect the current profile, relative height, temperature and moisture.
+- Unit tests for climate seam equality, deterministic profile selection, climate range and profile diversity.
+
+### Changed
+- The 256x256 terrain materializer now selects surface blocks from the periodic biome profile at each column.
+- CI verifies that the terrain-profile sampler and profile enum are packaged in the JAR.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

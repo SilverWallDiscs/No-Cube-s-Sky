@@ -27,7 +27,7 @@ public final class PeriodicPlanetTerrain {
 
         double height = BASE_HEIGHT;
         for (int octave = 0; octave < GRID_CELLS.length; octave++) {
-            height += periodicValueNoise(
+            height += samplePeriodicNoise(
                     localX,
                     localZ,
                     size,
@@ -38,7 +38,7 @@ public final class PeriodicPlanetTerrain {
         return (int) Math.round(height);
     }
 
-    private static double periodicValueNoise(
+    static double samplePeriodicNoise(
             double localX,
             double localZ,
             int size,

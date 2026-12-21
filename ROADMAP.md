@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipo de bordes y primer terreno periódico de la Fase 2 disponibles en `0.3.0`, pendientes de validación dentro del juego.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve periódico y perfiles climáticos de la Fase 2 disponibles en `0.4.0`, pendientes de validación dentro del juego.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -233,14 +233,14 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 
 **Objetivo:** comprobar los límites reales del motor antes de tomar decisiones irreversibles.
 
-**Progreso de prototipos (`0.2.0`–`0.3.0`):**
+**Progreso de prototipos (`0.2.0`–`0.4.0`):**
 
 - `0.2.0`: sesión temporal de límites cuadrados y cruce de bordes en servidor.
-- `0.3.0`: sampler de altura determinista con ruido de valor periódico en ambos ejes; las muestras de lados opuestos coinciden y la diferencia entre las columnas de borde se limita mediante pruebas unitarias.
-- `0.3.0`: materializador de prueba que genera una superficie de 256×256 bloques en el Overworld, elevada sobre el terreno normal. Procesa un chunk por tick para no hacer toda la operación en un solo tick. Usa piedra, tierra, hierba, arena y agua.
-- Comandos nuevos: `/ncs planet generate`; `/ncs planet status` ahora informa el progreso de generación.
+- `0.3.0`: sampler determinista de altura con ruido periódico en ambos ejes y materializador de una superficie de 256×256 bloques en el Overworld.
+- `0.4.0`: campos periódicos de temperatura y humedad; selección reproducible de seis perfiles de superficie: océano, pradera, desierto, tundra, tierras altas y humedal. Cada perfil utiliza una paleta de bloques propia y se determina usando el mismo muestreo periódico en los bordes.
+- Comandos: `/ncs planet test`, `generate`, `biome`, `edge`, `status` y `exit`.
 
-**Límite de alcance:** el materializador no es todavía un `ChunkGenerator` registrado de Minecraft ni un `BiomeSource`; tampoco guarda una identidad de planeta/semilla por cuerpo celeste. La sesión se limpia al desconectar, pero los bloques generados permanecen como terreno normal del mundo. Las pruebas de cruce, continuidad visual y servidor dedicado siguen pendientes de verificación manual; por ello no se cierra la Fase 2.
+**Límite de alcance:** estos perfiles son un sistema propio de clasificación y materiales, todavía no biomas registrados de Minecraft ni un `BiomeSource` nativo. El materializador tampoco es aún un `ChunkGenerator` registrado. La sesión se limpia al desconectar, pero los bloques generados permanecen en el mundo. No se cierra la Fase 2 hasta probar continuidad visual, cruces de bordes y servidor dedicado.
 
 
 Crear prototipos aislados para:

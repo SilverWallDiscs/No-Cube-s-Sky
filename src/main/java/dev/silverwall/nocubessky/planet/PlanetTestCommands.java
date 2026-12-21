@@ -52,6 +52,7 @@ public final class PlanetTestCommands {
                                                 context.getSource(),
                                                 StringArgumentType.getString(context, "direction")
                                         ))))
+                        .then(literal("biome").executes(context -> showBiome(context.getSource())))
                         .then(literal("status").executes(context -> showStatus(context.getSource())))
                         .then(literal("exit").executes(context -> exit(context.getSource())))));
     }
@@ -118,6 +119,17 @@ public final class PlanetTestCommands {
                 () -> Text.literal("Moved to the " + direction + " edge. Walk forward to cross it."),
                 false
         );
+        return 1;
+    }
+
+    private static int showBiome(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("This command can only be used by a player."));
+            return 0;
+        }
+        String description = PlanetTestRuntime.getBiomeDescription(player);
+        source.sendFeedback(() -> Text.literal("Planet terrain profile: " + description), false);
         return 1;
     }
 

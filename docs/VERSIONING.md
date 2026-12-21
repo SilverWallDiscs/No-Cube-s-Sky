@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.3.0** — deterministic periodic terrain sampler and bounded Overworld terrain materialization prototype, with server-side square edge wrapping.
+**0.4.0** — deterministic periodic climate fields and six visible terrain-biome profiles layered onto the square-planet terrain prototype.
 
 ## Release checklist
 

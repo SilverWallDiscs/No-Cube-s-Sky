@@ -39,7 +39,8 @@ public final class PlanetTestRuntime {
         SquarePlanetBounds bounds = SquarePlanetBounds.centeredAt(
                 player.getX(), player.getZ(), SquarePlanetBounds.DEFAULT_TEST_SIZE
         );
-        ACTIVE_SESSIONS.put(player.getUuid(), new PlanetSession(bounds));
+        long seed = player.getServer().getOverworld().getSeed() ^ PLANET_SEED_SALT;
+        ACTIVE_SESSIONS.put(player.getUuid(), new PlanetSession(bounds, seed));
         return bounds;
     }
 
@@ -78,11 +79,29 @@ public final class PlanetTestRuntime {
             return GenerationStartResult.INSUFFICIENT_HEIGHT;
         }
 
-        long seed = player.getServer().getOverworld().getSeed() ^ PLANET_SEED_SALT;
         session.baseY = baseY;
-        session.seed = seed;
-        session.generation = new GenerationTask(world, session.bounds, seed, baseY);
+        session.generation = new GenerationTask(world, session.bounds, session.seed, baseY);
         return GenerationStartResult.STARTED;
+    }
+
+    public static String getBiomeDescription(ServerPlayerEntity player) {
+        PlanetSession session = ACTIVE_SESSIONS.get(player.getUuid());
+        if (session == null) {
+            return "No active square-planet test. Run /ncs planet test first.";
+        }
+
+        SquarePlanetBounds.WrappedPosition wrapped = session.bounds.wrap(player.getX(), player.getZ());
+        double localX = wrapped.x() - session.bounds.minX();
+        double localZ = wrapped.z() - session.bounds.minZ();
+        PeriodicPlanetBiomeSampler.Sample sample = PeriodicPlanetBiomeSampler.sample(
+                localX, localZ, session.bounds.size(), session.seed
+        );
+        return String.format(
+                java.util.Locale.ROOT,
+                "%s | relative height=%d | temperature=%.2f | moisture=%.2f | local=(%.1f, %.1f)",
+                sample.profile().displayName(), sample.surfaceHeight(),
+                sample.temperature(), sample.moisture(), localX, localZ
+        );
     }
 
     public static String getTerrainStatus(ServerPlayerEntity player) {
@@ -163,8 +182,9 @@ public final class PlanetTestRuntime {
         private boolean terrainGenerated;
         private GenerationTask generation;
 
-        private PlanetSession(SquarePlanetBounds bounds) {
+        private PlanetSession(SquarePlanetBounds bounds, long seed) {
             this.bounds = bounds;
+            this.seed = seed;
         }
     }
 
