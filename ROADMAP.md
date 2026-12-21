@@ -1,6 +1,6 @@
 # No Cube's Sky — Roadmap maestro
 
-> **Visión:** transformar Minecraft Java en la base de un universo voxel explorable: planetas con superficies cuadradas y finitas, continuidad al recorrer sus bordes, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
+> **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
 **Estado actual del documento:** planificación; ninguna fase está implementada ni se considera completada.  
@@ -37,17 +37,26 @@ Se puede investigar si conviene que ese único espacio sea el Overworld o un ún
 
 Estas distinciones deben quedar claras antes de implementar el motor.
 
-### 2.1 Superficie cuadrada y «dar la vuelta al planeta»
+### 2.1 Planetas planos y bordes conectados
 
-Hay más de una forma de conseguirlo. No son equivalentes:
+**Decisión de diseño:** todos los planetas y lunas explorables serán superficies completamente planas, cuadradas y finitas. No habrá curvatura, polos, caras laterales ni gravedad radial.
 
-1. **Cuadrado plano con bordes conectados:** el norte se conecta con el sur y el este con el oeste. El jugador puede caminar indefinidamente y regresar al punto de partida, pero la superficie es plana. Matemáticamente se comporta como un toro, no como una esfera.
-2. **Planeta de seis caras cuadradas:** las seis caras de un cubo están conectadas. El jugador recorre una cara y pasa a la cara adyacente. Cada cara usa una cuadrícula cuadrada, pero hay que cambiar orientación al cruzar una arista.
-3. **Cubo-esfera:** se conservan seis parches cuadrados como sistema de coordenadas, pero se proyectan sobre una superficie aproximadamente esférica. Es la opción más cercana a un planeta de No Man's Sky: gravedad radial y posibilidad de rodearlo físicamente.
+Para conservar la idea de poder recorrer el mundo indefinidamente, los cuatro bordes estarán conectados:
 
-**Plan de desarrollo:** primero construir una topología de cuadrado con bordes conectados para probar generación periódica, límites y continuidad. La arquitectura debe abstraer la topología para no quedar atada a ella. Después se investigará e implementará el modo de seis caras/cubo-esfera como objetivo de evolución. La elección final del primer planeta jugable se confirma en la Fase 0.
+- Al cruzar el borde norte, el jugador reaparece por el borde sur.
+- Al cruzar el borde sur, reaparece por el norte.
+- Al cruzar el borde este, reaparece por el oeste.
+- Al cruzar el borde oeste, reaparece por el este.
+- Los cruces diagonales y las esquinas deben resolverse de manera determinista.
+- El jugador conserva orientación, velocidad, montura, pasajeros y estado.
 
-No se debe llamar «esférico» a un mapa plano con wrap-around. Si el prototipo inicial usa una superficie plana, esa limitación debe ser explícita.
+Esta superficie es matemáticamente periódica (topología de toro), pero visual y físicamente es plana. **No es una esfera ni pretende simular un globo.** La generación del terreno y los biomas debe repetirse sin cortes en los bordes.
+
+El espacio se alcanza ascendiendo verticalmente desde cualquier punto de la superficie. No se despega por un borde físico del planeta, porque sus bordes están conectados entre sí.
+
+Quedan fuera del diseño: cubo-esferas, planetas redondos, seis caras conectadas, orientación gravitatoria por superficie y gravedad radial. No se dedicarán fases a implementarlos.
+
+La arquitectura mantendrá separada la identidad del planeta de sus coordenadas locales para permitir que todos los planetas compartan el mismo espacio activo de Minecraft sin compartir accidentalmente sus datos.
 
 ### 2.2 Un universo lógico, un espacio local de Minecraft
 
@@ -78,7 +87,7 @@ Este diseño exige una solución deliberada para el almacenamiento de chunks. La
 
 La intención es controlar la generación de la superficie y del espacio. No basta con registrar biomas nuevos sobre un Overworld normal.
 
-Cada planeta tendrá una definición determinista con semilla, tamaño, topología, terreno, biomas, clima, recursos, estructuras, atmósfera, gravedad y versión del generador.
+Cada planeta tendrá una definición determinista con semilla, tamaño cuadrado, reglas de periodicidad, terreno, biomas, clima, recursos, estructuras, atmósfera y versión del generador. Los algoritmos de ruido y distribución tendrán que producir resultados compatibles en los bordes opuestos para que el wrap-around no genere costuras.
 
 ### 2.5 Altura vertical
 
@@ -175,8 +184,9 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 - [ ] Crear la plantilla con versiones exactas de Fabric Loader, Loom, Gradle y Yarn, y comprobar una build limpia.
 - [ ] Definir si el universo se alojará en el Overworld o en una única dimensión propia.
 - [ ] Confirmar que nunca habrá cambio de dimensión al viajar entre planetas.
-- [ ] Decidir el primer tipo de superficie: cuadrado con wrap-around o seis caras conectadas.
-- [ ] Mantener diseñada la extensión a cubo-esfera.
+- [x] Fijar planetas y lunas como superficies planas y cuadradas.
+- [x] Fijar wrap-around en los cuatro bordes, manteniendo la superficie periódica.
+- [x] Descartar cubo-esferas, caras conectadas y gravedad radial del alcance del proyecto.
 - [ ] Definir tamaño de planeta de prueba y tamaño máximo configurable.
 - [ ] Definir rango de altura del mundo.
 - [ ] Definir escalas de planeta, sistema y galaxia para el gameplay.
@@ -190,7 +200,7 @@ Estas herramientas son candidatas para acelerar partes concretas. **No hacen por
 
 - Existe una especificación de arquitectura versionada.
 - Minecraft 1.20.1, Fabric y Java 17 quedan fijados; Loader, Loom, Gradle y Yarn tienen versiones exactas fijadas en los archivos del proyecto.
-- La topología inicial está elegida explícitamente.
+- La superficie plana cuadrada y el wrap-around están definidos explícitamente.
 - Se conoce qué puntos necesitan API pública y cuáles pueden requerir Mixin.
 - No se inicia una reescritura masiva sin prototipos de viabilidad.
 
@@ -296,41 +306,34 @@ Crear prototipos aislados para:
 - Las entidades cercanas se mantienen coherentes.
 - Cliente y servidor concuerdan sobre el origen activo.
 
-### Fase 5 — Topología de planetas y continuidad de superficie
+### Fase 5 — Planetas planos y continuidad de bordes
 
-**Objetivo:** permitir recorrer una superficie finita sin quedar bloqueado por sus bordes.
+**Objetivo:** implementar una superficie cuadrada, finita y completamente plana cuyos cuatro bordes estén conectados entre sí.
 
-**Parte A: cuadrado con bordes conectados**
-
-- [ ] Crear interfaz PlanetTopology.
-- [ ] Definir tamaño, centro, límites y coordenadas normalizadas.
-- [ ] Implementar conexión norte-sur.
-- [ ] Implementar conexión este-oeste.
-- [ ] Implementar cruce diagonal por esquinas.
-- [ ] Mantener orientación, velocidad, montura y pasajeros.
-- [ ] Cargar anticipadamente la región opuesta.
-- [ ] Evitar duplicaciones de movimiento y bucles de cruce.
-- [ ] Crear una superficie de prueba mínima.
-- [ ] Visualizar uniones para depurar.
-- [ ] Garantizar periodicidad del terreno y de los biomas.
-
-**Parte B: topología de seis caras y cubo-esfera**
-
-- [ ] Diseñar las seis caras cuadradas como parches identificables.
-- [ ] Definir transformaciones entre caras.
-- [ ] Resolver orientación de bloques, entidades y cámara al cruzar una arista.
-- [ ] Resolver esquinas donde convergen tres caras.
-- [ ] Diseñar continuidad de generación entre caras.
-- [ ] Prototipar proyección a una superficie aproximadamente esférica.
-- [ ] Evaluar gravedad radial y cámara respecto al centro del planeta.
-- [ ] Comparar coste y calidad frente al modo plano.
+- [ ] Crear interfaz PlanetBoundarySystem para normalizar coordenadas de superficie.
+- [ ] Definir tamaño, centro, límites y coordenadas locales del planeta.
+- [ ] Implementar wrap-around norte-sur.
+- [ ] Implementar wrap-around este-oeste.
+- [ ] Resolver cruces diagonales y esquinas en un único paso determinista.
+- [ ] Mantener orientación, velocidad, montura, pasajeros y estado de vuelo.
+- [ ] Cargar anticipadamente los chunks del borde opuesto.
+- [ ] Evitar loops de teletransporte, rubberbanding y doble procesamiento en un tick.
+- [ ] Mantener la identidad lógica del jugador y las entidades durante el cruce.
+- [ ] Crear una superficie cuadrada de prueba con tamaño configurable.
+- [ ] Crear visualización/debug de límites y coordenadas normalizadas.
+- [ ] Garantizar que terreno, ruido, biomas, líquidos y estructuras sean periódicos.
+- [ ] Diseñar una estrategia para estructuras que atraviesen una unión.
+- [ ] Probar múltiples jugadores cruzando bordes simultáneamente.
+- [ ] Probar reconexión del jugador cerca de un borde.
+- [ ] Probar las cuatro esquinas y el cruce diagonal a máxima velocidad.
 
 **Criterios de aceptación:**
 
-- En modo cuadrado, cruzar todos los bordes conserva continuidad y permite regresar al mismo punto lógico.
-- No aparecen huecos ni saltos de terreno en las uniones.
-- En modo de seis caras, los cruces mantienen orientación y colisiones.
-- El modo elegido para el primer planeta jugable queda documentado.
+- Cruzar cualquier borde lleva al borde opuesto del mismo planeta sin cambiar de dimensión.
+- Los cruces conservan posición lógica, velocidad, orientación, montura y pasajeros.
+- No aparecen costuras de terreno o biomas en ninguna unión.
+- Dos jugadores que cruzan el mismo borde mantienen posiciones consistentes.
+- El sistema funciona en servidor dedicado y sobrevive a guardar/cargar.
 
 ### Fase 6 — Generación procedural planetaria
 
@@ -415,30 +418,30 @@ Crear prototipos aislados para:
 - Iluminación, colisiones y guardado funcionan a las alturas definidas.
 - La altura es configurable dentro de límites probados.
 
-### Fase 9 — Gravedad, atmósfera y supervivencia planetaria
+### Fase 9 — Gravedad vertical, atmósfera y supervivencia planetaria
 
-**Objetivo:** dar propiedades ambientales reales a cada planeta.
+**Objetivo:** dar propiedades ambientales distintas a cada planeta sin introducir gravedad radial ni cambiar la orientación del jugador.
 
-- [ ] Definir gravedad por planeta.
-- [ ] Implementar gravedad efectiva según posición y altitud.
-- [ ] Investigar gravedad radial para el modo cubo-esfera.
+- [ ] Mantener la gravedad dirigida verticalmente hacia abajo (-Y), como en Minecraft.
+- [ ] Usar la gravedad vanilla como valor inicial del proyecto.
+- [ ] Investigar un multiplicador vertical por planeta solo como mejora opcional y aislada.
 - [ ] Definir presión, densidad y resistencia atmosférica.
 - [ ] Definir temperatura y clima.
 - [ ] Definir oxígeno y atmósfera respirable.
 - [ ] Crear protección mediante casco o traje.
 - [ ] Crear reglas de exposición y daño.
-- [ ] Crear flotación y movimiento en vacío.
-- [ ] Sincronizar parámetros por región.
+- [ ] Crear flotación y movimiento en vacío al abandonar la atmósfera.
+- [ ] Sincronizar parámetros ambientales por planeta/región.
 - [ ] Mantener simulación autoritativa en servidor.
-- [ ] Probar multijugador en planetas con gravedades diferentes.
+- [ ] Probar multijugador en planetas con atmósferas y condiciones distintas.
 - [ ] Añadir opciones para desactivar daño ambiental en modo creativo.
 
 **Criterios de aceptación:**
 
-- Dos planetas pueden tener condiciones físicas distintas.
-- La transición de gravedad no lanza al jugador ni rompe colisiones.
-- El cliente no puede falsificar oxígeno, daño o gravedad.
-- La física es estable en servidor dedicado.
+- La orientación gravitatoria siempre es vertical; no hay gravedad radial.
+- Los planetas pueden tener condiciones atmosféricas distintas.
+- El cliente no puede falsificar oxígeno ni daño ambiental.
+- La física es estable en servidor dedicado y conserva el comportamiento vanilla cuando la función opcional está desactivada.
 
 ### Fase 10 — Renderizado de cielo y objetos celestes
 
@@ -593,31 +596,28 @@ Crear prototipos aislados para:
 - Los viajes no requieren dimensiones por galaxia.
 - Un mismo ID siempre representa el mismo sistema.
 
-### Fase 16 — Cubo-esfera y gravedad radial (expansión planetaria)
+### Fase 16 — Infraestructura orbital y estaciones espaciales
 
-**Objetivo:** evolucionar de la superficie plana experimental a planetas físicamente redondeados, manteniendo regiones cuadradas como base de datos/generación.
+**Objetivo:** ampliar la exploración espacial con construcciones persistentes que no dependan de la geometría de los planetas.
 
-- [ ] Finalizar el modelo de seis caras cuadradas.
-- [ ] Definir transformaciones de cara a superficie.
-- [ ] Implementar proyección de cubo a esfera.
-- [ ] Crear coordenadas geográficas estables.
-- [ ] Resolver chunks cerca de aristas y vértices.
-- [ ] Resolver orientación de bloques y entidades.
-- [ ] Implementar gravedad radial continua.
-- [ ] Adaptar cámara, controles, salto y vuelo.
-- [ ] Adaptar líquidos, iluminación y partículas.
-- [ ] Adaptar mobs y pathfinding.
-- [ ] Adaptar estructuras y generación.
-- [ ] Crear un planeta de pruebas esférico completo.
-- [ ] Comparar rendimiento con superficie plana.
+- [ ] Crear estaciones orbitales modulares.
+- [ ] Crear satélites artificiales y balizas de navegación.
+- [ ] Crear restos de naves y puntos de interés espaciales.
+- [ ] Crear módulos habitables y zonas presurizadas.
+- [ ] Crear sistemas básicos de energía y soporte vital.
+- [ ] Crear puntos de atraque para naves.
+- [ ] Crear almacenamiento persistente de estaciones y estructuras.
+- [ ] Definir órbitas lógicas alrededor de planetas planos.
+- [ ] Mantener las estaciones fuera del terreno planetario y dentro del mismo mundo activo.
+- [ ] Crear herramientas administrativas para colocar y reparar estaciones.
+- [ ] Sincronizar las estructuras con jugadores cercanos.
 
 **Criterios de aceptación:**
 
-- El jugador puede rodear el planeta sin teletransporte de dimensión.
-- La orientación cambia de forma continua y comprensible.
-- La gravedad apunta hacia el centro de forma estable.
-- La generación no tiene cortes entre caras.
-- La versión esférica no rompe el modo de superficie cuadrada básico.
+- Una estación puede permanecer en órbita lógica de un planeta.
+- Sus bloques, inventarios y módulos sobreviven a reinicios.
+- Los jugadores pueden llegar, atracar y salir sin cambiar de dimensión.
+- Las estaciones lejanas se representan sin mantener todos sus chunks cargados.
 
 ### Fase 17 — Vida, biomas y ecología alienígena
 
@@ -782,7 +782,7 @@ El código de generación, persistencia y simulación no debe depender de clases
 |---|---|---|
 | Altura personalizada | Muchos sistemas del motor consultan los límites verticales | Prototipo temprano y pruebas de todos los sistemas afectados |
 | Bordes conectados | No basta con mover al jugador; terreno y datos deben coincidir | Topología explícita y generación periódica |
-| Gravedad radial | El movimiento vanilla asume gravedad vertical en muchas rutas | Implementación incremental y adaptadores bien aislados |
+| Bordes conectados | El terreno, las entidades y los datos deben coincidir al cruzar los límites | Coordenadas periódicas, pre-carga del borde opuesto y pruebas de esquinas |
 | Chunks de planetas | Las claves normales no distinguen planetas que reutilizan coordenadas locales | Almacenamiento por identidad universal |
 | Coordenadas grandes | Precisión y chunks se degradan | Coordenadas lógicas y origen flotante |
 | Streaming | El terreno debe estar listo antes de que el jugador llegue | Carga anticipada, colas y presupuestos |
@@ -839,7 +839,7 @@ Referencias verificadas para la decisión de stack del **21 de diciembre de 2026
 - Create — compatibilidad de 1.20.1 Forge/NeoForge: https://modrinth.com/mod/create/
 - CubicChunks — referencia para investigar, no dependencia aprobada: https://modrinth.com/project/cubicchunks
 
-**Aclaración sobre gravedad:** las APIs existentes revisadas para Fabric 1.20.1 ofrecen cambios de orientación sobre ejes. No prueban que exista una solución lista para gravedad radial en una esfera. No Cube's Sky debe diseñar y probar su propia capa de gravedad planetaria.
+**Aclaración sobre gravedad:** No Cube's Sky no necesita gravedad radial ni rotación de orientación según la superficie. Todos los planetas son planos y usan gravedad vertical. Gravity API no es necesaria para el objetivo principal; solo podrá evaluarse en el futuro para mecánicas opcionales que no alteren la arquitectura base.
 
 **Aclaración sobre worldgen:** bibliotecas como TerraBlender ayudan con la integración de biomas, pero no sustituyen el generador planetario, el sistema de caras cuadradas, el almacenamiento por planeta o el streaming universal.
 
@@ -858,6 +858,6 @@ No Cube's Sky podrá considerarse una primera versión jugable cuando un jugador
 9. Volver a viajar y recuperar correctamente el estado de ambos planetas.
 10. Repetir el flujo en un servidor dedicado y con más de un jugador.
 
-Las galaxias, la vida alienígena, las naves avanzadas y los planetas esféricos son expansiones del universo, pero la base de coordenadas, almacenamiento, generación, streaming y viaje debe diseñarse desde el principio para soportarlos.
+Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitales son expansiones del universo. Todos los planetas y lunas seguirán siendo superficies planas y cuadradas; la base de coordenadas, almacenamiento, generación periódica, streaming y viaje debe diseñarse desde el principio para soportarlos.
 
 **La prioridad no es crear mil planetas de inmediato. La prioridad es conseguir que dos planetas funcionen correctamente dentro de un mismo mundo.**
