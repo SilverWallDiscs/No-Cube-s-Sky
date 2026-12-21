@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.12.0] - 2026-12-21
+
+### Added
+- Added immutable participant snapshots for future floating-origin transactions, including position, rotation, velocity, ground/fall state, flight flags, sprinting state and vehicle/passenger identities.
+- Added validated rebase-batch planning that translates all captured participant positions while preserving every other captured state field.
+- Added complete, reciprocal and acyclic vehicle/passenger graph validation.
+- Added pre-commit validation that rejects changed origin frames, participant identities, participant state and mounted relationships.
+- Added unit tests for translated snapshots, state preservation, deterministic ordering, incomplete mount graphs and stale-transaction rejection.
+- Extended CI packaged-JAR verification for the rebase coordinator, batch plan and participant snapshot classes.
+
+### Notes
+- This increment prepares and validates a future transaction; it does not move live Minecraft chunks, blocks, entities, players or clients.
+- Server-thread entity capture/application, chunk and block storage remapping, rollback, client synchronization and in-game multiplayer verification remain pending in Fase 4.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

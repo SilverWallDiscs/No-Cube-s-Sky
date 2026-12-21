@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.11.0** (MAJOR.MINOR.PATCH)
+- Version: **0.12.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.11.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.12.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -75,7 +75,7 @@ These are native biome selections, but this release does **not** register six ne
 - Caves are disabled in the custom generator. Surface decoration, ores, structures, weather and planet-specific resources are not yet implemented as planet-owned systems.
 - Height is fixed to the standard Overworld range (-64..319).
 - Planet identity, chunk storage by planet, planet streaming, orbital travel and interplanetary flight are not implemented.
-- The floating-origin system currently provides coordinate transforms and a mathematical recenter preview only; it does not reposition live chunks, blocks, entities, passengers or clients.
+- The floating-origin system provides coordinate transforms, a persisted logical frame, preview telemetry and validated immutable rebase-batch planning. It still does not reposition live chunks, blocks, entities, passengers or clients.
 - The old floating materializer writes ordinary blocks into an existing Overworld and does not restore them on `/ncs planet exit`. Avoid running it in a world you care about.
 
 ## Persistent universe catalogue and coordinates (0.8.0)
@@ -110,7 +110,7 @@ Use `/ncs universe discoveries` to view the current player's discovered celestia
 
 The coordinate layer now has a continuous local-space position type (fractional block units), a bidirectional transform between universe light-years and local blocks, and a pure-Java `OriginManager`. The prototype scale is **1 light-year = 1,000,000,000,000 local blocks**, so 1 AU is about 15.8 million blocks. The manager requests a recenter when any local axis exceeds **16,384 blocks** and aligns the planned shift to a **1,024-block grid**.
 
-The initial logical frame is now saved in the Overworld `PersistentState`, scoped to the universe UUID. Use `/ncs origin` to inspect the saved frame and accumulated telemetry; `/ncs origin preview` records the player, proposed shift, maximum local offset observed and round-trip precision error. Preview counts and measurements survive a normal world save/restart. **This is not a live world rebase:** Minecraft blocks, chunks, entities, players, velocity, passengers and clients are not moved in 0.11.0. The next implementation step must integrate the transformation atomically with the server world and networking before real recentring is enabled.
+The initial logical frame is now saved in the Overworld `PersistentState`, scoped to the universe UUID. Use `/ncs origin` to inspect the saved frame and accumulated telemetry; `/ncs origin preview` records the player, proposed shift, maximum local offset observed and round-trip precision error. Preview counts and measurements survive a normal world save/restart. **This is not a live world rebase:** Minecraft blocks, chunks, entities, players, velocity, passengers and clients are not moved in 0.12.0. The next implementation step must integrate the transformation atomically with the server world and networking before real recentring is enabled.
 
 ## Semantic versioning
 
@@ -119,3 +119,10 @@ Strict **MAJOR.MINOR.PATCH** versioning is required. See [docs/VERSIONING.md](do
 ## Roadmap
 
 See [ROADMAP.md](ROADMAP.md).
+
+
+## Validated floating-origin rebase batches (0.12.0)
+
+The coordinate package now has immutable participant snapshots and a RebaseCoordinator. A prepared batch translates every captured participant by the same local shift while preserving its rotation, velocity, ground/fall state, fall-flying and player-flight flags, sprinting state, and vehicle/passenger relationships. Preparation rejects incomplete or cyclic mount graphs. A pre-commit validation pass rejects the batch if the origin frame, participant identities, captured state or mount graph changes before application.
+
+This is a transaction-planning and safety-validation layer only. It does not capture live Minecraft entities, mutate chunks or move the world. The future server integration must still implement a server-thread capture/apply/rollback sequence, chunk/block coordinate remapping and client synchronization before any live rebase can be enabled.

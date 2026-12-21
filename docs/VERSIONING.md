@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.11.0** — minor release adding a universe-scoped persistent logical origin frame and saved preview telemetry for local offsets and round-trip precision. Live world repositioning, entity-state preservation and client synchronization remain pending.
+**0.12.0** — minor release adding immutable participant snapshots, validated rebase-batch planning and pre-commit stale-state checks. Live world repositioning, chunk/block remapping and client synchronization remain pending.
 
 ## Release checklist
 
