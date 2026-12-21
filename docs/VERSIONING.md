@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.10.0** — minor release adding continuous local-space coordinates, bidirectional universe/local transforms, and mathematical floating-origin recenter planning with diagnostics. Live world repositioning and client synchronization remain pending.
+**0.11.0** — minor release adding a universe-scoped persistent logical origin frame and saved preview telemetry for local offsets and round-trip precision. Live world repositioning, entity-state preservation and client synchronization remain pending.
 
 ## Release checklist
 

@@ -6,7 +6,9 @@ import dev.silverwall.nocubessky.coordinates.CoordinateTransform;
 import dev.silverwall.nocubessky.coordinates.LocalSpacePosition;
 import dev.silverwall.nocubessky.coordinates.MinecraftBlockPosition;
 import dev.silverwall.nocubessky.coordinates.OriginManager;
+import dev.silverwall.nocubessky.coordinates.OriginTelemetry;
 import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
+import dev.silverwall.nocubessky.coordinates.FloatingOriginSavedData;
 import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
@@ -308,14 +310,9 @@ public final class NoCubesSky implements ModInitializer {
     }
 
 
-    private static OriginManager createOriginManager(ServerWorld world) {
+    private static FloatingOriginSavedData getFloatingOriginData(ServerWorld world) {
         Universe universe = UniverseSavedData.get(world).universe();
-        CoordinateTransform transform = new CoordinateTransform(
-                universe.primaryPlanetUniversePosition(),
-                LocalSpacePosition.ZERO,
-                CoordinateTransform.DEFAULT_BLOCKS_PER_LIGHT_YEAR
-        );
-        return OriginManager.createDefault(transform);
+        return FloatingOriginSavedData.get(world, universe);
     }
 
     private static int showOriginConfiguration(ServerCommandSource source) {
@@ -325,7 +322,9 @@ public final class NoCubesSky implements ModInitializer {
             return 0;
         }
 
-        OriginManager manager = createOriginManager(player.getServerWorld());
+        FloatingOriginSavedData saved = getFloatingOriginData(player.getServerWorld());
+        OriginManager manager = saved.createManager();
+        OriginTelemetry telemetry = saved.telemetry();
         source.sendFeedback(() -> Text.literal(
                 "Floating-origin framework | blocks-per-light-year="
                         + CoordinateTransform.DEFAULT_BLOCKS_PER_LIGHT_YEAR
@@ -335,7 +334,14 @@ public final class NoCubesSky implements ModInitializer {
                         + " | world-repositioning=not-active"
         ), false);
         source.sendFeedback(() -> Text.literal(
-                "Use /ncs origin preview to calculate a safe coordinate-frame shift. "
+                "Persistent frame | universe=" + saved.universeId()
+                        + " | previews=" + telemetry.previewCount()
+                        + " | max-axis-seen=" + String.format(Locale.ROOT, "%.3f", telemetry.maximumAxisOffsetBlocks())
+                        + " | max-roundtrip-error=" + String.format(Locale.ROOT, "%.12f", telemetry.maximumRoundTripErrorBlocks())
+                        + " blocks"
+        ), false);
+        source.sendFeedback(() -> Text.literal(
+                "Use /ncs origin preview to record a safe coordinate-frame proposal. "
                         + "This diagnostic does not move entities, chunks or blocks."
         ), false);
         return 1;
@@ -348,32 +354,49 @@ public final class NoCubesSky implements ModInitializer {
             return 0;
         }
 
-        OriginManager manager = createOriginManager(player.getServerWorld());
+        FloatingOriginSavedData saved = getFloatingOriginData(player.getServerWorld());
+        OriginManager manager = saved.createManager();
         LocalSpacePosition localPosition = new LocalSpacePosition(
                 player.getX(), player.getY(), player.getZ()
         );
-        double maximumAxisOffset = localPosition.maximumAbsoluteComponent();
-        if (!manager.shouldRecenter(localPosition)) {
+        var plan = manager.previewRecenter(localPosition);
+        OriginTelemetry telemetry = saved.recordPreview(
+                player.getUuid(), localPosition, plan, System.currentTimeMillis()
+        );
+
+        if (plan.isEmpty()) {
             source.sendFeedback(() -> Text.literal(String.format(
                     Locale.ROOT,
                     "Origin preview | no shift required | local=(%.3f,%.3f,%.3f)"
                             + " | max-axis-offset=%.3f/%.0f blocks",
                     localPosition.x(), localPosition.y(), localPosition.z(),
-                    maximumAxisOffset, manager.recenterThresholdBlocks()
+                    localPosition.maximumAbsoluteComponent(), manager.recenterThresholdBlocks()
+            )), false);
+            source.sendFeedback(() -> Text.literal(String.format(
+                    Locale.ROOT,
+                    "Telemetry saved | preview-count=%d | roundtrip-error=%.12f blocks",
+                    telemetry.previewCount(), telemetry.maximumRoundTripErrorBlocks()
             )), false);
             return 1;
         }
 
-        OriginManager.RecenterPlan plan = manager.previewRecenter(localPosition).orElseThrow();
-        UniversePosition preserved = plan.preservedUniversePosition();
+        OriginManager.RecenterPlan recenterPlan = plan.orElseThrow();
+        UniversePosition preserved = recenterPlan.preservedUniversePosition();
         source.sendFeedback(() -> Text.literal(String.format(
                 Locale.ROOT,
                 "Origin preview | shift=(%.3f,%.3f,%.3f) blocks"
                         + " | new-local=(%.3f,%.3f,%.3f)"
                         + " | preserved-universe=(%.12f,%.12f,%.12f) ly",
-                plan.localShift().x(), plan.localShift().y(), plan.localShift().z(),
-                plan.referenceAfter().x(), plan.referenceAfter().y(), plan.referenceAfter().z(),
+                recenterPlan.localShift().x(), recenterPlan.localShift().y(), recenterPlan.localShift().z(),
+                recenterPlan.referenceAfter().x(), recenterPlan.referenceAfter().y(), recenterPlan.referenceAfter().z(),
                 preserved.xLightYears(), preserved.yLightYears(), preserved.zLightYears()
+        )), false);
+        source.sendFeedback(() -> Text.literal(String.format(
+                Locale.ROOT,
+                "Telemetry saved | preview-count=%d | max-axis-seen=%.3f"
+                        + " | roundtrip-error=%.12f blocks",
+                telemetry.previewCount(), telemetry.maximumAxisOffsetBlocks(),
+                telemetry.maximumRoundTripErrorBlocks()
         )), false);
         source.sendFeedback(() -> Text.literal(
                 "Preview only: no entities, chunks, blocks, velocity, passengers or player state were moved."

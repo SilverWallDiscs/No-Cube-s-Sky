@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.10.0** (MAJOR.MINOR.PATCH)
+- Version: **0.11.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.10.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.11.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -110,7 +110,7 @@ Use `/ncs universe discoveries` to view the current player's discovered celestia
 
 The coordinate layer now has a continuous local-space position type (fractional block units), a bidirectional transform between universe light-years and local blocks, and a pure-Java `OriginManager`. The prototype scale is **1 light-year = 1,000,000,000,000 local blocks**, so 1 AU is about 15.8 million blocks. The manager requests a recenter when any local axis exceeds **16,384 blocks** and aligns the planned shift to a **1,024-block grid**.
 
-Use `/ncs origin` to inspect those parameters and `/ncs origin preview` to calculate the translation for your current position. The preview reports the proposed local shift and the logical universe position that must remain unchanged. **This is not a live world rebase:** Minecraft blocks, chunks, entities, players, velocity, passengers and clients are not moved in 0.10.0. The next implementation step must integrate the transformation atomically with the server world and networking before real recentring is enabled.
+The initial logical frame is now saved in the Overworld `PersistentState`, scoped to the universe UUID. Use `/ncs origin` to inspect the saved frame and accumulated telemetry; `/ncs origin preview` records the player, proposed shift, maximum local offset observed and round-trip precision error. Preview counts and measurements survive a normal world save/restart. **This is not a live world rebase:** Minecraft blocks, chunks, entities, players, velocity, passengers and clients are not moved in 0.11.0. The next implementation step must integrate the transformation atomically with the server world and networking before real recentring is enabled.
 
 ## Semantic versioning
 

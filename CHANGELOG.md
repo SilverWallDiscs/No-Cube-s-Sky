@@ -2,6 +2,21 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.11.0] - 2026-12-21
+
+### Added
+- Added Overworld-persisted floating-origin frame state scoped to the universe UUID.
+- Added persistent preview telemetry for player, preview timestamp, reference coordinates, planned shift and post-shift local position.
+- Added maximum local-axis offset and round-trip precision error measurements.
+- Updated `/ncs origin` to report the saved frame and accumulated telemetry.
+- Updated `/ncs origin preview` to record each diagnostic preview and its precision metrics.
+- Added unit tests for telemetry accumulation, recenter-plan association, invalid values and precision measurement.
+- Extended CI packaged-JAR verification for `OriginTelemetry` and `FloatingOriginSavedData`.
+
+### Notes
+- Saved frame data is a logical coordinate contract; preview telemetry does not apply a physical rebase.
+- Live chunk/block translation, entity movement, rotation/velocity/flying-state preservation and client synchronization remain pending in Fase 4.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added
