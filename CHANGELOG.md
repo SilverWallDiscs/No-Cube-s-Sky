@@ -2,6 +2,21 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.14.0] - 2026-12-21
+
+### Added
+- Added stable logical chunk addresses scoped by universe UUID, planet UUID and logical chunk X/Z.
+- Added a separate temporary Minecraft chunk-slot value so local coordinates are not used as planet identity.
+- Added a thread-safe bijective mapping index with collision rejection, idempotent binds and revision tracking.
+- Added stale-unload protection that only releases a mapping when the expected slot still matches.
+- Added prevalidated atomic full-map replacement; invalid replacements leave the prior index and revision unchanged.
+- Added unit tests for identity isolation, slot collisions, stale unloads, atomic replacement and immutable snapshots.
+- Extended CI verification for the packaged chunk identity and mapping classes.
+
+### Notes
+- The mapping index is an in-memory coordination layer, not a disk-backed chunk store. Vanilla region files, chunk NBT, block entities, POI, lighting, heightmaps, unloaded entities, crash recovery and live world remapping remain pending in Fase 4.
+
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

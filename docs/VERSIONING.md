@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.13.0** — minor release adding a server-thread read-only capture of active Overworld entities and live-state rebase preflight. World mutation, unloaded chunk entities, chunk/block remapping and client synchronization remain pending.
+**0.14.0** — minor release adding stable universe/planet-aware chunk identities and an atomic in-memory mapping between logical chunks and temporary Minecraft chunk slots. Persistent chunk serialization, vanilla region-file integration, crash recovery and live remapping remain pending.
 
 ## Release checklist
 

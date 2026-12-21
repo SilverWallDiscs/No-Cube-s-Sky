@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.13.0** (MAJOR.MINOR.PATCH)
+- Version: **0.14.0** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.13.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.14.0.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -134,3 +134,10 @@ This is a transaction-planning and safety-validation layer only. It does not cap
 Use `/ncs origin capture` in the Overworld. The command requires the server thread, captures the currently registered entities in that `ServerWorld`, snapshots their positions, rotations, velocities, ground/fall and flight flags, sprinting state and vehicle/passenger links, then validates the complete mounted-entity graph. If the player's current local position exceeds the recenter threshold, it also prepares a validated `RebaseBatchPlan` using that live capture.
 
 The command is read-only: it does not move entities, chunks, blocks or clients and does not commit the saved origin frame. The capture includes entities currently registered in the Overworld only; unloaded chunk entities, block entities, chunk/block storage and other dimensions are not part of this preflight yet.
+
+
+## Stable planet chunk mapping (0.14.0)
+
+Version 0.14.0 introduces a storage identity layer for future planet-owned chunks. A logical chunk is identified by universe UUID, planet UUID and logical chunk X/Z; its temporary Minecraft chunk slot is represented separately. The in-memory mapping index enforces a one-to-one relationship, rejects slot collisions, prevents stale unload callbacks from releasing reassigned slots, and supports validated atomic replacement with a monotonic revision.
+
+This is **not yet a persistent chunk backend**. It does not serialize chunk NBT, block entities, POI data, lighting, heightmaps or unloaded entities, and it does not modify vanilla region files. Real chunk remapping remains disabled until those data and crash-recovery paths are implemented.

@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. En `0.9.0` se añade un diario persistente de descubrimientos por jugador/universo, con primer contacto con el planeta y registro automático de regiones visitadas. En `0.10.0` se incorporan coordenadas locales continuas, transformaciones bidireccionales universo↔espacio local y previsualización matemática del origen flotante. En `0.11.0` se persiste el marco lógico por universo y se registran previsualizaciones con telemetría de precisión y desplazamiento. En `0.12.0` se añaden snapshots inmutables de participantes, planes de recentrado transaccionales y validación de estado justo antes de un futuro commit. En `0.13.0` se captura, desde el hilo del servidor, el conjunto de entidades activas del Overworld y se prepara un preflight de recentrado de solo lectura. El recentrado real del mundo y su sincronización multijugador siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y direcciones sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, y direcciones estables de chunks por universo/planeta más un índice de asignación local atómico en `0.14.0`. La persistencia real de chunks por planeta, remapeo de regiones vanilla, recuperación ante fallos y recentrado físico siguen pendientes. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -896,3 +896,19 @@ No Cube's Sky podrá considerarse una primera versión jugable cuando un jugador
 Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitales son expansiones del universo. Todos los planetas y lunas seguirán siendo superficies planas y cuadradas; la base de coordenadas, almacenamiento, generación periódica, streaming y viaje debe diseñarse desde el principio para soportarlos.
 
 **La prioridad no es crear mil planetas de inmediato. La prioridad es conseguir que dos planetas funcionen correctamente dentro de un mismo mundo.**
+
+### Fase 4 — Origen flotante y almacenamiento planetario: incremento 0.14.0
+
+- [x] Definir identidad lógica de chunk como (UUID de universo, UUID de planeta, chunk X/Z lógico).
+- [x] Separar la dirección lógica del chunk de su slot temporal en coordenadas Minecraft.
+- [x] Añadir un índice bidireccional thread-safe que rechaza colisiones de slots.
+- [x] Proteger contra callbacks de descarga obsoletos mediante validación del slot esperado.
+- [x] Añadir reemplazo completo prevalidado y atómico del mapa, con revisión monotónica.
+- [x] Añadir pruebas unitarias de aislamiento entre planetas/universos, colisiones, descargas obsoletas y reemplazos atómicos.
+- [ ] Persistir NBT completo de chunks por identidad de planeta.
+- [ ] Integrar block entities, POI, lighting, heightmaps y entidades guardadas en chunks descargados.
+- [ ] Implementar journal durable, rollback y recuperación ante cierre abrupto.
+- [ ] Conectar el índice con el ciclo de carga/descarga real de chunks.
+- [ ] Recién entonces habilitar remapeo físico de chunks y sincronización cliente/servidor.
+
+**Límite de 0.14.0:** el índice es una estructura de coordinación en memoria. No escribe ni mueve chunks reales y no modifica los archivos de región vanilla.

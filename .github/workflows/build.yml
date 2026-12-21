@@ -79,6 +79,9 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/RebaseCoordinator.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/ServerWorldRebaseCapture.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/ServerWorldRebaseCapture$Capture.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkAddress.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSlot.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
           jar tf "$jar_file" | grep -Fq 'data/no-cubes-sky/worldgen/world_preset/square_planet.json'
           jar tf "$jar_file" | grep -Fq 'data/minecraft/tags/worldgen/world_preset/normal.json'
           unzip -p "$jar_file" fabric.mod.json | grep -Fq "\"version\": \"${MOD_VERSION}\""
