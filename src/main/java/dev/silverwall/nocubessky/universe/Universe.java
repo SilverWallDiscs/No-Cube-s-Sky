@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
 
 /**
  * Immutable logical universe catalogue. Coordinates and scales in this model are
@@ -288,6 +290,25 @@ public record Universe(UUID id, String name, long seed, int schemaVersion, List<
             Objects.requireNonNull(orbit, "orbit");
             moons = List.copyOf(Objects.requireNonNull(moons, "moons"));
             sectors = List.copyOf(Objects.requireNonNull(sectors, "sectors"));
+        }
+
+        /**
+         * Resolves a registered region from a canonical planet grid address.
+         * Sector coordinates are global; region coordinates are local to a sector.
+         */
+        public Optional<Region> regionAt(PlanetGridAddress address) {
+            Objects.requireNonNull(address, "address");
+            for (Sector sector : sectors) {
+                if (sector.gridX() != address.sectorX() || sector.gridZ() != address.sectorZ()) {
+                    continue;
+                }
+                for (Region region : sector.regions()) {
+                    if (region.gridX() == address.regionX() && region.gridZ() == address.regionZ()) {
+                        return Optional.of(region);
+                    }
+                }
+            }
+            return Optional.empty();
         }
     }
 

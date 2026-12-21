@@ -134,6 +134,25 @@ class UniverseTest {
     }
 
     @Test
+    void primaryPlanetResolvesRegionsBySectorAndLocalRegionCoordinates() {
+        Universe universe = Universe.createPrototype(42L);
+        var firstRegion = universe.primaryPlanet().regionAt(
+                new dev.silverwall.nocubessky.coordinates.PlanetGridAddress(0, 0, 0, 0)
+        );
+        var lastRegion = universe.primaryPlanet().regionAt(
+                new dev.silverwall.nocubessky.coordinates.PlanetGridAddress(0, 0, 3, 3)
+        );
+        var missingSector = universe.primaryPlanet().regionAt(
+                new dev.silverwall.nocubessky.coordinates.PlanetGridAddress(1, 0, 0, 0)
+        );
+
+        assertTrue(firstRegion.isPresent());
+        assertTrue(lastRegion.isPresent());
+        assertNotEquals(firstRegion.get().id(), lastRegion.get().id());
+        assertTrue(missingSector.isEmpty());
+    }
+
+    @Test
     void modelCollectionsAreImmutable() {
         Universe universe = Universe.createPrototype(42L);
         assertThrows(UnsupportedOperationException.class, () -> universe.galaxies().clear());

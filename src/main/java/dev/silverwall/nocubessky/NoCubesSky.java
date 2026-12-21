@@ -7,6 +7,8 @@ import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
 import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
+import dev.silverwall.nocubessky.universe.ExplorationProgress;
+import dev.silverwall.nocubessky.universe.ExplorationProgressSavedData;
 import dev.silverwall.nocubessky.planet.PlanetTestRuntime;
 import dev.silverwall.nocubessky.universe.Universe;
 import dev.silverwall.nocubessky.universe.UniverseSavedData;
@@ -15,11 +17,15 @@ import dev.silverwall.nocubessky.worldgen.PlanetWorldgen;
 import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,6 +39,7 @@ public final class NoCubesSky implements ModInitializer {
     public void onInitialize() {
         PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
+        ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
@@ -67,7 +74,9 @@ public final class NoCubesSky implements ModInitializer {
                         .then(CommandManager.literal("coordinates")
                                 .executes(context -> showUniverseCoordinates(context.getSource())))
                         .then(CommandManager.literal("catalog")
-                                .executes(context -> showUniverseCatalog(context.getSource())))));
+                                .executes(context -> showUniverseCatalog(context.getSource())))
+                        .then(CommandManager.literal("discoveries")
+                                .executes(context -> showUniverseDiscoveries(context.getSource())))));
     }
 
     private static int showUniverse(ServerCommandSource source) {
@@ -204,6 +213,90 @@ public final class NoCubesSky implements ModInitializer {
         }
         int bodyCount = bodies;
         source.sendFeedback(() -> Text.literal("Catalogue entries listed: " + bodyCount), false);
+        return 1;
+    }
+
+
+    /**
+     * Records first contact with the active prototype planet and each registered
+     * surface region. Repeated ticks do not overwrite first-visit timestamps.
+     */
+    private static void trackExploration(ServerWorld world) {
+        if (!World.OVERWORLD.equals(world.getRegistryKey())
+                || !(world.getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            return;
+        }
+
+        Universe universe = UniverseSavedData.get(world).universe();
+        Universe.Planet planet = universe.primaryPlanet();
+        ExplorationProgressSavedData progressData = ExplorationProgressSavedData.get(world);
+        long visitedAt = System.currentTimeMillis();
+
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            BlockPos position = player.getBlockPos();
+            PlanetLocalPosition local = PlanetCoordinateMapper.fromMinecraftBlock(
+                    position.getX(), position.getY(), position.getZ(), planet.size()
+            );
+            PlanetGridAddress address = PlanetCoordinateMapper.addressOf(local);
+
+            if (progressData.discoverBody(player.getUuid(), universe.id(), planet.id(), visitedAt)) {
+                player.sendMessage(Text.literal("New discovery: " + planet.name()), false);
+            }
+
+            planet.regionAt(address).ifPresent(region -> {
+                if (progressData.exploreRegion(player.getUuid(), universe.id(), region.id(), visitedAt)) {
+                    player.sendMessage(Text.literal(
+                            "New region explored: sector (" + address.sectorX() + "," + address.sectorZ()
+                                    + "), region (" + address.regionX() + "," + address.regionZ() + ")"
+                    ), false);
+                }
+            });
+        }
+    }
+
+    private static int showUniverseDiscoveries(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+
+        Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
+        ExplorationProgress progress = ExplorationProgressSavedData.get(player.getServerWorld())
+                .getProgress(player.getUuid(), universe.id());
+
+        int totalBodies = 0;
+        int discoveredBodies = 0;
+        int totalRegions = 0;
+        int exploredRegions = progress.exploredRegions().size();
+        for (Universe.Galaxy galaxy : universe.galaxies()) {
+            for (Universe.StarSystem system : galaxy.starSystems()) {
+                for (Universe.Planet planet : system.planets()) {
+                    totalBodies++;
+                    if (progress.hasDiscoveredBody(planet.id())) {
+                        discoveredBodies++;
+                    }
+                    for (Universe.Moon moon : planet.moons()) {
+                        totalBodies++;
+                        if (progress.hasDiscoveredBody(moon.id())) {
+                            discoveredBodies++;
+                        }
+                    }
+                    for (Universe.Sector sector : planet.sectors()) {
+                        totalRegions += sector.regions().size();
+                    }
+                }
+            }
+        }
+
+        int finalTotalBodies = totalBodies;
+        int finalDiscoveredBodies = discoveredBodies;
+        int finalTotalRegions = totalRegions;
+        source.sendFeedback(() -> Text.literal(
+                "Discovery journal | universe=" + universe.name()
+                        + " | celestial-bodies=" + finalDiscoveredBodies + "/" + finalTotalBodies
+                        + " | explored-regions=" + exploredRegions + "/" + finalTotalRegions
+        ), false);
         return 1;
     }
 

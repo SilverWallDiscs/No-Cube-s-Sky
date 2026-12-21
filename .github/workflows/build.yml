@@ -63,6 +63,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniverseSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniverseMigration.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/UniversePosition.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/ExplorationProgress.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/universe/ExplorationProgressSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetCoordinateMapper.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetLocalPosition.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/coordinates/PlanetGridAddress.class'

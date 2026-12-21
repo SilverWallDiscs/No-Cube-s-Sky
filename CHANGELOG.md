@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.9.0] - 2026-12-21
+
+### Added
+- Added per-player, per-universe exploration progress stored independently from the universe catalogue.
+- Added automatic first-contact discovery for the active square planet and first-visit records for registered surface regions.
+- Added stable region resolution from canonical planet sector/region addresses.
+- Added `/ncs universe discoveries` to report each player's discovered celestial bodies and explored-region progress.
+- Added tests for immutable discovery records, first-visit timestamps, idempotent revisits and region lookup.
+- Extended CI packaging verification for the exploration model and persistent-state classes.
+
+### Notes
+- Tracking is server-authoritative and only active in the Overworld with the native square-planet generator.
+- The current prototype still contains one planet with 16 registered regions; in-game persistence and multiplayer checks remain pending.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

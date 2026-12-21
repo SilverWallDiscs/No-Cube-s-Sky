@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.8.0** — minor release adding logical universe coordinates in light-years, AU-based planet/moon orbital offsets, planet-local X/Z wrapping, sector/region addressing, catalogue inspection commands, and data/schema version 3 migration. Manual save/reload and dedicated-server validation remain pending.
+**0.9.0** — minor release adding per-player, per-universe discovery and exploration records, automatic first-contact/region tracking, and the `/ncs universe discoveries` journal command. Manual save/reload, two-player isolation and dedicated-server validation remain pending.
 
 ## Release checklist
 

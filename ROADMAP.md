@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. Los catálogos data-version 1/2 migran a data-version 3; siguen pendientes las pruebas manuales de guardado/recarga, cliente y servidor dedicado.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, además de un `BiomeSource`, `ChunkGenerator` y preset de mundo nativos disponibles en `0.5.0`; modelo de universo persistente disponible en `0.6.0` y enlace de la semilla persistida del planeta principal con el generador nativo disponible en `0.7.1`, y coordenadas lógicas en años luz/órbitas en AU, conversión local de bloques y direcciones sector/región disponibles en `0.8.0`. En `0.9.0` se añade un diario persistente de descubrimientos por jugador/universo, con primer contacto con el planeta y registro automático de regiones visitadas. Los catálogos data-version 1/2 migran a data-version 3; las verificaciones manuales de persistencia y servidor dedicado siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -269,7 +269,7 @@ Crear prototipos aislados para:
 
 **Objetivo:** representar todo el universo con datos antes de renderizarlo o generarlo.
 
-**Progreso de implementación (0.6.0–0.8.0):** existe un modelo inmutable Universe/Galaxy/StarSystem/Star/Planet/Moon/Orbit/Sector/Region, UUID deterministas, persistencia NBT y enlace de semilla al generador nativo. `0.8.0` añade posiciones universales de galaxias/sistemas en años luz, offsets orbitales planeta/luna en AU, conversión entre coordenadas Minecraft y coordenadas locales periódicas, y direccionamiento sector/región. Los catálogos data-version 1/2 migran a data-version 3; los campos espaciales ausentes se inicializan al origen sin inventar distancias. `/ncs universe coordinates` y `/ncs universe catalog` permiten consultar la ubicación y jerarquía. El guardado/recarga y servidor dedicado aún requieren prueba manual.
+**Progreso de implementación (0.6.0–0.9.0):** existe un modelo inmutable Universe/Galaxy/StarSystem/Star/Planet/Moon/Orbit/Sector/Region, UUID deterministas, persistencia NBT y enlace de semilla al generador nativo. `0.8.0` añade posiciones universales en años luz, órbitas en AU, conversión de coordenadas locales y direccionamiento sector/región. `0.9.0` añade progreso independiente por jugador/universo: el servidor registra el primer contacto con el planeta y cada nueva región registrada visitada, conservando la marca temporal de primer descubrimiento. `/ncs universe discoveries` consulta el diario. El guardado/recarga y servidor dedicado aún requieren prueba manual.
 
 - [x] Crear Universe.
 - [x] Crear Galaxy.
@@ -285,7 +285,7 @@ Crear prototipos aislados para:
 - [x] Definir coordenadas universales (años luz) y coordenadas locales de superficie (bloques X/Z periódicos y Y vertical).
 - [x] Definir unidades y escalas: 1 bloque por unidad de superficie; posiciones astronómicas en ly; semi-eje orbital en AU.
 - [x] Definir catálogo consultable de cuerpos celestes y listarlo por jerarquía.
-- [ ] Definir estado de descubrimiento y exploración.
+- [x] Definir estado de descubrimiento y exploración persistente por jugador y universo.
 - [x] Definir versión/schema de datos persistentes.
 - [x] Implementar migración de catálogo data-version 1 a 2 y esquema 1 a 2.
 - [x] Implementar migración de catálogo data-version 1/2 a 3 y esquema espacial 3.
@@ -298,6 +298,7 @@ Crear prototipos aislados para:
 - Cada cuerpo tiene identidad y semilla persistentes.
 - Guardar y cargar conserva las relaciones.
 - No se usan BlockPos gigantes como coordenadas astronómicas.
+- El progreso de descubrimiento pertenece al jugador y al universo correctos, y sobrevive al guardado/recarga.
 
 ### Fase 4 — Sistema de coordenadas y origen flotante
 
