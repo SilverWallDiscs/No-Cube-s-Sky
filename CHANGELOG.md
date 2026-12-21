@@ -2,6 +2,11 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.4.1] - 2026-12-21
+
+### Fixed
+- Corrected an oversized hexadecimal seed literal in the periodic biome sampler unit tests so the test suite compiles on Java 17.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PeriodicPlanetBiomeSamplerTest {
     private static final int SIZE = 256;
-    private static final long SEED = 0x4E43535F504C414E45L;
+    private static final long SEED = 0x4E43535F504C414EL;
 
     @Test
     void climateAndProfileRepeatAtOppositeEdges() {

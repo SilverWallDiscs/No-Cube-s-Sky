@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.4.0** — deterministic periodic climate fields and six visible terrain-biome profiles layered onto the square-planet terrain prototype.
+**0.4.1** — patch release fixing the long seed literal in the new biome sampler test; includes the 0.4.0 periodic climate and terrain profiles.
 
 ## Release checklist
 

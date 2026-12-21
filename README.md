@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.4.0**
+- Version: **0.4.1**
 
 All planets are designed as flat, finite, square surfaces. The planned surface topology connects north to south and east to west, while universe identity, planet storage and local Minecraft coordinates remain separate systems.
 
@@ -23,7 +23,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.4.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.4.1.jar`.
 
 The lightweight launchers use Gradle 8.7. If Gradle is available on `PATH`, they use that installation; otherwise, they download Gradle 8.7 and verify its published SHA-256 checksum.
 
@@ -33,9 +33,9 @@ The lightweight launchers use Gradle 8.7. If Gradle is available on `PATH`, they
 2. Put the mod JAR into the instance's `mods` folder.
 3. Start a new single-player Overworld or a dedicated server.
 4. Run `/ncs info`.
-5. Confirm that chat reports No Cube's Sky version `0.4.0`.
+5. Confirm that chat reports No Cube's Sky version `0.4.1`.
 
-## Square-planet terrain prototype (0.4.0)
+## Square-planet terrain prototype (0.4.1)
 
 **Use a disposable test world.** The generator creates a 256x256 floating test surface in the Overworld at the middle of the world's vertical range. It writes normal Minecraft blocks into that area and does not restore blocks if the test is abandoned. It does not intentionally modify terrain at the world's normal surface height.
 
