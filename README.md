@@ -75,6 +75,19 @@ These are native biome selections, but this release does **not** register six ne
 - Planet identity, chunk storage by planet, planet streaming, orbital travel and interplanetary flight are not implemented.
 - The old floating materializer writes ordinary blocks into an existing Overworld and does not restore them on `/ncs planet exit`. Avoid running it in a world you care about.
 
+## Persistent universe catalogue (0.6.0)
+
+The first persistent universe model is created lazily when a player runs `/ncs universe`. It is stored through the Overworld's persistent-state manager, so the catalogue belongs to the save and is shared logically across dimensions.
+
+The prototype hierarchy is **Universe → Galaxy → StarSystem → Star → Planet → Moon**, with normalized orbital parameters and an initial **Sector → Region** address. Stable UUIDs are derived from the Minecraft world's seed and each object's logical path. Planet and moon seeds are derived independently and deterministically. The data has an explicit schema version.
+
+Commands:
+
+- `/ncs universe` — create or inspect the saved universe catalogue.
+- `/ncs universe planet` — inspect the primary planet, seed, surface size, generator profile, moons, sectors and regions.
+
+This release introduces the persistent data model only. It does **not** yet change the fixed seed inside the 0.5.0 world preset, use the catalogue to generate chunks, implement real orbital motion, or provide editing/discovery interfaces. Orbital values are normalized project units, not Minecraft blocks or physical-distance units.
+
 ## Semantic versioning
 
 Strict **MAJOR.MINOR.PATCH** versioning is required. See [docs/VERSIONING.md](docs/VERSIONING.md).

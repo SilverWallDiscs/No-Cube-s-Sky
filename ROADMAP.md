@@ -269,22 +269,25 @@ Crear prototipos aislados para:
 
 **Objetivo:** representar todo el universo con datos antes de renderizarlo o generarlo.
 
-- [ ] Crear Universe.
-- [ ] Crear Galaxy.
-- [ ] Crear StarSystem.
-- [ ] Crear Star.
-- [ ] Crear Planet.
-- [ ] Crear Moon.
-- [ ] Crear Orbit.
-- [ ] Crear Sector y Region.
-- [ ] Asignar identificadores estables e independientes del nombre visible.
-- [ ] Crear jerarquía de pertenencia.
-- [ ] Definir semillas deterministas.
+**Progreso de implementación (0.6.0):** existe un modelo inmutable con jerarquía Universe/Galaxy/StarSystem/Star/Planet/Moon/Orbit/Sector/Region; UUID deterministas derivados del seed del mundo; seeds derivados para el universo, planeta y luna; y almacenamiento NBT mediante `PersistentState` en el Overworld. Los comandos `/ncs universe` y `/ncs universe planet` permiten crear/inspeccionar el catálogo. El guardado y la recuperación tras reiniciar todavía requieren prueba manual; el catálogo aún no controla el generador nativo de 0.5.0.
+
+- [x] Crear Universe.
+- [x] Crear Galaxy.
+- [x] Crear StarSystem.
+- [x] Crear Star.
+- [x] Crear Planet.
+- [x] Crear Moon.
+- [x] Crear Orbit.
+- [x] Crear Sector y Region.
+- [x] Asignar identificadores estables e independientes del nombre visible.
+- [x] Crear jerarquía de pertenencia.
+- [x] Definir semillas deterministas.
 - [ ] Definir coordenadas universales y coordenadas locales.
 - [ ] Definir unidades y escalas.
 - [ ] Definir catálogo consultable de cuerpos celestes.
 - [ ] Definir estado de descubrimiento y exploración.
-- [ ] Definir versión de datos y migraciones.
+- [x] Definir versión/schema de datos persistentes.
+- [ ] Implementar migraciones entre versiones de datos.
 - [ ] Crear comandos de debug para consultar galaxia, sistema, planeta y coordenadas.
 
 **Criterios de aceptación:**
