@@ -2,7 +2,7 @@
 
 All notable changes to No Cube's Sky are documented here.
 
-## [0.18.0] - 2026-12-22
+## [0.18.0] - 2026-12-21
 
 ### Added
 - Added safe startup enumeration of every per-planet journal directory and logical chunk record.

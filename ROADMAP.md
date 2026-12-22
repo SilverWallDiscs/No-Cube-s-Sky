@@ -932,21 +932,6 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 
 
-### Fase 4 — Recuperación automática de snapshots al arrancar (0.18.0)
-
-- [x] Enumerar los journals de todos los planetas y chunks del universo guardado.
-- [x] Validar UUIDs de directorio, coordenadas canónicas, archivos regulares sin seguir enlaces simbólicos y checksums individuales.
-- [x] Aislar registros corruptos: un journal inválido no impide recuperar otros registros válidos.
-- [x] Verificar identidad, coordenadas de origen, timestamp, longitud y SHA-256 del payload antes de reconciliar el manifiesto.
-- [x] Registrar los chunks recuperables de forma idempotente y guardar el PersistentStateManager del Overworld una sola vez al finalizar el lote.
-- [x] Añadir resumen de recuperación al log del servidor y advertencias individuales para los archivos rechazados.
-- [x] Añadir pruebas unitarias de escaneo multi-planeta, orden determinista, archivos corruptos y directorios vacíos.
-- [ ] Probar el replay automático en un mundo real tras una salida abrupta y verificar que los chunks reaparecen en el manifiesto.
-- [ ] Confirmar en servidor dedicado que un journal corrupto no impide el arranque ni la recuperación de otros chunks.
-
-**Límite de 0.18.0:** la recuperación automática se ejecuta al iniciar el servidor y solo repara el manifiesto cuando el snapshot externo coincide exactamente con su journal. No restaura el NBT al chunk activo, no modifica archivos region vanilla y no incluye POI ni entidades almacenadas por separado. La fase permanece abierta hasta completar las pruebas manuales.
-
-
 ### Fase 4 — Archivo de snapshots NBT de chunks (0.16.0)
 
 - [x] Capturar en el hilo del servidor un chunk Overworld que ya esté cargado, sin forzar una carga.
@@ -988,3 +973,17 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Integrar el almacenamiento en el ciclo real de carga/descarga de chunks y posteriormente habilitar remapeo físico.
 
 **Límite de 0.17.0:** la recuperación era manual y se ejecutaba para el chunk actual. La versión 0.18.0 añade el escaneo/replay automático de todos los journals válidos al arrancar; las versiones siguen sin restaurar el NBT en el chunk activo ni sustituir los archivos region, y no incluyen POI o entidades descargadas.
+
+### Fase 4 — Recuperación automática de snapshots al arrancar (0.18.0)
+
+- [x] Enumerar los journals de todos los planetas y chunks del universo guardado.
+- [x] Validar UUIDs de directorio, coordenadas canónicas, archivos regulares sin seguir enlaces simbólicos y checksums individuales.
+- [x] Aislar registros corruptos: un journal inválido no impide recuperar otros registros válidos.
+- [x] Verificar identidad, coordenadas de origen, timestamp, longitud y SHA-256 del payload antes de reconciliar el manifiesto.
+- [x] Registrar los chunks recuperables de forma idempotente y guardar el PersistentStateManager del Overworld una sola vez al finalizar el lote.
+- [x] Añadir resumen de recuperación al log del servidor y advertencias individuales para los archivos rechazados.
+- [x] Añadir pruebas unitarias de escaneo multi-planeta, orden determinista, archivos corruptos y directorios vacíos.
+- [ ] Probar el replay automático en un mundo real tras una salida abrupta y verificar que los chunks reaparecen en el manifiesto.
+- [ ] Confirmar en servidor dedicado que un journal corrupto no impide el arranque ni la recuperación de otros chunks.
+
+**Límite de 0.18.0:** la recuperación automática se ejecuta al iniciar el servidor y solo repara el manifiesto cuando el snapshot externo coincide exactamente con su journal. No restaura el NBT al chunk activo, no modifica archivos region vanilla y no incluye POI ni entidades almacenadas por separado. La fase permanece abierta hasta completar las pruebas manuales.
