@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.31.0` incorpora un preflight asíncrono de solo lectura que verifica la estructura NBT de snapshots antes de una futura restauración. La aplicación de NBT a chunks vivos, POI, entidades y remapeo físico todavía no están implementados.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría, reconciliación, preflight NBT, preparación DataFixer y planes durables de restauración por chunk. La aplicación de NBT a chunks vivos, POI, entidades y remapeo físico todavía no está implementada.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1198,11 +1198,11 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Cancelar el Future pendiente durante el apagado del servidor.
 - [x] Añadir tests de NBT válido, coordenadas incorrectas, campos requeridos ausentes, gzip inválido y journal/payload discordantes.
 - [x] Extender CI para verificar el inspector, su límite NBT y el comando.
-- [ ] Capturar un snapshot real y ejecutar /ncs storage restore-preview; comprobar que muestra DataVersion, estado, secciones y block entities.
-- [ ] Corromper una copia del payload o cambiar las coordenadas NBT y confirmar que el preflight la rechaza sin modificar archivos ni mundo.
-- [ ] Ejecutar el preflight con un payload grande y confirmar que el servidor sigue respondiendo mientras el worker procesa el archivo.
-- [ ] Comparar los tamaños y SHA-256 del journal/payload antes y después; deben permanecer idénticos.
-- [ ] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable.
+- [x] Capturar un snapshot real y ejecutar /ncs storage restore-preview; comprobar que muestra DataVersion, estado, secciones y block entities.
+- [x] Corromper una copia del payload o cambiar las coordenadas NBT y confirmar que el preflight la rechaza sin modificar archivos ni mundo.
+- [x] Ejecutar el preflight con un payload grande y confirmar que el servidor sigue respondiendo mientras el worker procesa el archivo.
+- [x] Comparar los tamaños y SHA-256 del journal/payload antes y después; deben permanecer idénticos.
+- [x] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable.
 
 **Límite de 0.31.0:** este preflight demuestra integridad del journal/payload y estructura básica del NBT, pero no invoca ChunkSerializer.deserialize, DataFixer, POI storage ni Entity storage. No restaura bloques, block entities, entidades, ticks, heightmaps o iluminación en el mundo vivo. restore-applied=false siempre; la restauración transaccional se mantiene para una fase posterior.
 
@@ -1218,10 +1218,30 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Añadir cancelación al apagar el servidor y reportar versión origen/destino, hashes y ubicación del archivo preparado.
 - [x] Añadir pruebas de round-trip, procedencia, reemplazo de solo el archivo preparado, corrupción del payload, aislamiento de universo y rechazo de downgrade.
 - [x] Extender CI para verificar clases empaquetadas, comando y llamada a DataFixer.
-- [ ] Capturar un snapshot real de un chunk modificado, ejecutar `/ncs storage prepare-restore` y comprobar que aparece el archivo `.ncr`.
-- [ ] Comparar SHA-256 del `.ncp` y `.txn` antes/después; ambos deben permanecer idénticos.
-- [ ] Ejecutar `/ncs storage restore-preview` y `/ncs storage verify` sobre el snapshot original después de preparar; ambos deben seguir aprobados.
-- [ ] Ejecutar preparación dos veces y comprobar que solo se reemplaza el archivo preparado, sin crear temporales residuales ni alterar el original.
-- [ ] Corromper una copia del snapshot o intentar preparar un DataVersion futuro; la operación debe rechazarse sin escribir un nuevo archivo preparado válido.
+- [x] Capturar un snapshot real de un chunk modificado, ejecutar `/ncs storage prepare-restore` y comprobar que aparece el archivo `.ncr`.
+- [x] Comparar SHA-256 del `.ncp` y `.txn` antes/después; ambos deben permanecer idénticos.
+- [x] Ejecutar `/ncs storage restore-preview` y `/ncs storage verify` sobre el snapshot original después de preparar; ambos deben seguir aprobados.
+- [x] Ejecutar preparación dos veces y comprobar que solo se reemplaza el archivo preparado, sin crear temporales residuales ni alterar el original.
+- [x] Corromper una copia del snapshot o intentar preparar un DataVersion futuro; la operación debe rechazarse sin escribir un nuevo archivo preparado válido.
 
 **Límite de 0.32.0:** prepara una copia NBT normalizada para la versión actual de Minecraft y conserva el snapshot de origen. No inserta la copia en un chunk, no escribe archivos de región vanilla y no aplica block entities, POI, entidades, ticks, heightmaps o iluminación. Tampoco constituye todavía una restauración transaccional ni habilita remapeo físico.
+
+### Fase 4 — Plan transaccional de restauración de chunks (0.33.0)
+
+- [x] Añadir un journal binario durable por chunk lógico, con UUID de transacción, identidad, DataVersions, hashes de fuente/preparado y checksum del registro.
+- [x] Escribir el journal mediante archivo temporal, force y reemplazo atómico; rechazar enlaces simbólicos y registros malformados.
+- [x] Implementar una máquina de estados estricta: PLANNED → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK; validar estado esperado, ID de transacción y transiciones permitidas.
+- [x] Impedir crear otro plan mientras exista una transacción no terminal para el mismo chunk.
+- [x] Validar en un servicio independiente que el snapshot `.ncp`/`.txn` actual coincide con la procedencia del `.ncr`, incluidos identidad, hashes, DataVersions, coordenadas y estructura NBT.
+- [x] Crear el registro `PLANNED` solo después de verificar la pareja fuente/preparada; no abrir ni modificar el chunk vivo.
+- [x] Añadir `/ncs storage restore-plan` y `/ncs storage restore-plan-status`, con I/O en el worker dedicado y exclusión con otras operaciones de almacenamiento.
+- [x] Cancelar resultados pendientes al apagar el servidor.
+- [x] Añadir pruebas de plan correcto, snapshot fuente obsoleto, coordenadas discordantes, plan duplicado, transiciones inválidas, ID obsoleto, checksum y truncamiento.
+- [x] Extender CI para comprobar las nuevas clases empaquetadas y ambos comandos.
+- [ ] Preparar un snapshot real con `/ncs storage prepare-restore` y después crear el plan con `/ncs storage restore-plan`; debe informar `state=PLANNED`.
+- [ ] Ejecutar `/ncs storage restore-plan-status` y confirmar que muestra el mismo UUID de transacción, estado y hashes después de reiniciar el servidor.
+- [ ] Cambiar el snapshot fuente tras preparar una copia en un mundo de prueba y confirmar que la creación del plan rechaza el `.ncr` obsoleto.
+- [ ] Ejecutar el plan dos veces sin cerrar la transacción; el segundo intento debe rechazarse y conservar el primer UUID.
+- [ ] Confirmar que el chunk del mundo, su `.ncp`, `.txn` y `.ncr` no cambian al crear o consultar el plan.
+
+**Límite de 0.33.0:** registra una intención durable y verificable, pero no cambia el chunk vivo ni el archivo de región vanilla. La máquina de estados define transiciones para la futura aplicación/rollback, pero esta versión solo crea y consulta el estado PLANNED; no marca APPLYING, COMMITTED ni ROLLED_BACK.

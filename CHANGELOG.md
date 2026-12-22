@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.33.0] - 2026-12-22
+
+### Added
+- Added a durable per-chunk restore transaction journal with UUID, logical identity, DataVersions, source/prepared SHA-256 values and a record checksum.
+- Journal updates use a forced temporary file and atomic replacement; malformed records and unsafe symbolic-link paths are rejected.
+- Added a strict state machine: PLANNED → APPLYING → COMMITTED or ROLLBACK_REQUIRED → ROLLED_BACK, with expected-state and transaction-ID checks.
+- Added restore planning that revalidates the current source journal/payload against the prepared snapshot's source provenance, DataVersions, NBT coordinates and structure before writing a PLANNED transaction.
+- Added `/ncs storage restore-plan` and `/ncs storage restore-plan-status`, both using the dedicated storage worker.
+- Prevented duplicate plans while a prior transaction for the same chunk is non-terminal; terminal plans may be superseded by a new transaction.
+- Added tests for plan provenance, stale source snapshots, coordinate mismatch, duplicate plans, valid and invalid state transitions, stale IDs, checksum corruption and truncation.
+
+### Notes
+- Version 0.33.0 creates and reads PLANNED records only. It does not transition to APPLYING, write chunk/region data, restore POI/entities or execute rollback.
+- Manual in-game persistence, restart, duplicate-plan and non-mutation checks remain required before closing the phase.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added

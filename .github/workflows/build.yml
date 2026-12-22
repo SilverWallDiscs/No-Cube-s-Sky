@@ -89,6 +89,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparedStore.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparedStore$PreparedSnapshotRecord.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparer.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePlanner.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -162,6 +164,11 @@ jobs:
           grep -Fq 'PlanetChunkSnapshotPreparer.prepare(' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'DataFixTypes.CHUNK.update' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparer.java
           grep -Fq 'source-archive-preserved=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("restore-plan")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("restore-plan-status")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkRestorePlanner.create(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'journal.createPlan(' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestorePlanner.java
+          grep -Fq 'ROLLBACK_REQUIRED' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.java
           grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES = 128L * 1024L * 1024L' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
           grep -Fq 'PlanetChunkSnapshotRestorePreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES = 128L * 1024L * 1024L' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
