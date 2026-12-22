@@ -768,6 +768,12 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before starting a new snapshot commit."
+            ));
+            return 0;
+        }
         if (pendingSnapshotCommit != null) {
             source.sendError(Text.literal(
                     "A chunk snapshot disk commit is already in progress. Wait for it to finish before starting another."
