@@ -129,7 +129,6 @@ class PlanetChunkSnapshotRestorePreviewTest {
                 data.writeUTF("block_entities");
                 data.writeByte(10); // TAG_Compound elements
                 data.writeInt(1);
-                data.writeByte(10); // One block-entity compound
                 writeStringTag(data, "id", "minecraft:chest");
                 data.writeByte(0); // End block-entity compound
             }
