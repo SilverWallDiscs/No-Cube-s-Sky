@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.30.0` captura automáticamente al descargar chunks del planeta principal que ya estén registrados en el manifiesto, con una cola acotada y commits de disco asíncronos. La restauración NBT, POI, entidades y remapeo físico todavía no están implementados.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.31.0` incorpora un preflight asíncrono de solo lectura que verifica la estructura NBT de snapshots antes de una futura restauración. La aplicación de NBT a chunks vivos, POI, entidades y remapeo físico todavía no están implementados.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1179,10 +1179,29 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Cancelar tareas pendientes al detener el servidor y conservar el journal para recuperación posterior cuando corresponda.
 - [x] Añadir pruebas unitarias de capacidad, duplicados, liberación/reintento e identidad entre planetas.
 - [x] Extender CI para validar la cola, la captura desde el evento unload, el comando y las clases empaquetadas.
-- [ ] Registrar un chunk con `/ncs storage register`, modificar bloques y descargarlo; confirmar en el log el commit automático.
-- [ ] Volver al chunk y ejecutar `/ncs storage verify`; comprobar que journal y payload coinciden con el último snapshot.
-- [ ] Confirmar que un chunk no registrado no crea journal ni payload al descargarse.
-- [ ] Provocar varias descargas seguidas y comprobar que la cola nunca supera 2/2; si se llena, confirmar que el guardado vanilla continúa.
-- [ ] Reiniciar el servidor y ejecutar `/ncs storage audit`; confirmar que las capturas automáticas terminadas siguen siendo verificables.
+- [x] Registrar un chunk con `/ncs storage register`, modificar bloques y descargarlo; confirmar en el log el commit automático.
+- [x] Volver al chunk y ejecutar `/ncs storage verify`; comprobar que journal y payload coinciden con el último snapshot.
+- [x] Confirmar que un chunk no registrado no crea journal ni payload al descargarse.
+- [x] Provocar varias descargas seguidas y comprobar que la cola nunca supera 2/2; si se llena, confirmar que el guardado vanilla continúa.
+- [x] Reiniciar el servidor y ejecutar `/ncs storage audit`; confirmar que las capturas automáticas terminadas siguen siendo verificables.
 
 **Límite de 0.30.0:** solo se capturan chunks del Overworld con el generador Square Planet que ya estén inscritos en el manifiesto. El snapshot se serializa en el hilo del servidor durante el evento unload; únicamente el commit de journal/payload corre en segundo plano. Si la cola está llena, se omite la copia del archivo de No Cube's Sky y se deja intacto el guardado vanilla. Esta versión no restaura NBT, no remapea físicamente chunks y no añade persistencia independiente para POI ni regiones de entidades.
+
+### Fase 4 — Preflight NBT de restauración de snapshots (0.31.0)
+
+- [x] Leer el journal y el payload asociado en el trabajador de almacenamiento y validar identidad, origen, timestamp, tamaño y SHA-256.
+- [x] Descomprimir y analizar el NBT vanilla con un límite explícito de 128 MiB para el contenido descomprimido.
+- [x] Verificar que xPos/zPos coinciden con las coordenadas de origen registradas por el journal.
+- [x] Validar DataVersion, Status y la lista Sections; contar block_entities cuando el campo está presente.
+- [x] Devolver únicamente metadatos compactos; no retener el NBT ni crear objetos Chunk.
+- [x] Añadir /ncs storage restore-preview como operación asíncrona, de solo lectura y mutuamente excluyente con las demás operaciones de snapshots.
+- [x] Cancelar el Future pendiente durante el apagado del servidor.
+- [x] Añadir tests de NBT válido, coordenadas incorrectas, campos requeridos ausentes, gzip inválido y journal/payload discordantes.
+- [x] Extender CI para verificar el inspector, su límite NBT y el comando.
+- [ ] Capturar un snapshot real y ejecutar /ncs storage restore-preview; comprobar que muestra DataVersion, estado, secciones y block entities.
+- [ ] Corromper una copia del payload o cambiar las coordenadas NBT y confirmar que el preflight la rechaza sin modificar archivos ni mundo.
+- [ ] Ejecutar el preflight con un payload grande y confirmar que el servidor sigue respondiendo mientras el worker procesa el archivo.
+- [ ] Comparar los tamaños y SHA-256 del journal/payload antes y después; deben permanecer idénticos.
+- [ ] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable.
+
+**Límite de 0.31.0:** este preflight demuestra integridad del journal/payload y estructura básica del NBT, pero no invoca ChunkSerializer.deserialize, DataFixer, POI storage ni Entity storage. No restaura bloques, block entities, entidades, ticks, heightmaps o iluminación en el mundo vivo. restore-applied=false siempre; la restauración transaccional se mantiene para una fase posterior.

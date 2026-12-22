@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.31.0] - 2026-12-22
+
+### Added
+- Added /ncs storage restore-preview, an asynchronous, read-only preflight for a snapshot at the player's current logical chunk address.
+- The preflight validates the journal/payload identity, source coordinates, timestamp, compressed size and SHA-256 before parsing NBT.
+- Parses compressed vanilla chunk NBT on the storage worker with a 128 MiB decompressed NBT size limit.
+- Validates embedded xPos/zPos against journal source coordinates and checks DataVersion, Status and Sections fields.
+- Reports section and block-entity counts plus payload size and digest; returns compact metadata only and never constructs or applies a live Minecraft Chunk.
+- Keeps restore preview mutually exclusive with other snapshot disk operations and cancels it during server shutdown.
+- Added tests for valid NBT, coordinate mismatch, missing required fields, invalid gzip data and journal/payload mismatch.
+
+### Notes
+- This is an inspection step only. It does not invoke ChunkSerializer.deserialize or DataFixer and does not load archived NBT into the live world.
+- POI and entity-region data remain separate from the chunk NBT payload and are not restored by this command.
+- Manual in-game responsiveness and non-mutation checks remain required before closing the phase.
+
 ## [0.30.0] - 2026-12-22
 
 ### Added

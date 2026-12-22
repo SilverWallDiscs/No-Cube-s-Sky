@@ -84,6 +84,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkLifecycleIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotQueue.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview$PreviewResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -152,6 +154,10 @@ jobs:
           grep -Fq 'changes-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'MAX_PENDING_SNAPSHOTS = 2' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotQueue.java
+          grep -Fq 'CommandManager.literal("restore-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkSnapshotRestorePreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'new NbtTagSizeTracker(MAX_DECOMPRESSED_NBT_BYTES)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
+          grep -Fq 'restore-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'private static int showStartupSnapshotRecovery' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
