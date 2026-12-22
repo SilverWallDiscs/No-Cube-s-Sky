@@ -85,6 +85,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotManifestReconciler.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotManifestReconciler$PreviewResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor$AuditResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotCommitter.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore.class'
@@ -128,6 +130,10 @@ jobs:
           grep -Fq 'processPendingSnapshotAudit()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("audit")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'read-only=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkSnapshotManifestReconciler.preview(archiveRoot, manifestSnapshot)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'processPendingSnapshotManifestPreview()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("reconcile-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'changes-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

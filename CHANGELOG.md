@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.27.0] - 2026-12-21
+
+### Added
+- Added `/ncs storage reconcile-preview`, an asynchronous read-only comparison between the persistent chunk manifest and verified snapshot journal/payload pairs.
+- Classifies verified snapshots already represented in the manifest, verified snapshots missing from the manifest, and manifest entries without a verified snapshot.
+- Corrupt, missing or metadata-mismatched payloads are excluded from addition candidates and counted separately.
+- Streams journal records on the existing dedicated storage worker and retains only manifest match bookkeeping plus up to five sample addresses per discrepancy category.
+- Reports the captured manifest revision and explicitly states that no changes were applied.
+- Snapshot commit, verification, audit, recovery and direct manifest register/unregister operations are mutually exclusive with the preview; the pending Future is cancelled during shutdown.
+- Added tests for consistent manifests, missing-manifest candidates, entries without verified snapshots, corrupt payloads, bounded samples and malformed journal entries.
+
+### Notes
+- This is a preview only. It does not register or unregister chunks, repair journal records, delete payload files or restore NBT into live chunks.
+- Manual in-game checks remain required before this phase can be closed.
+
 ## [0.26.0] - 2026-12-21
 
 ### Added

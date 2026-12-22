@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0` y escaneo/validación asíncronos de journals en ese mismo trabajador en `0.21.0` y canalización con memoria acotada para los resultados de recuperación en `0.22.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** el repositorio contiene una base Fabric para Minecraft 1.20.1 con worldgen periódico de planetas cuadrados, modelo y coordenadas de universo, descubrimientos y persistencia de chunks mediante manifiesto, snapshots comprimidos, journal write-ahead, recuperación, verificación, auditoría y vista previa de reconciliación. La fase `0.27.0` está implementada y pendiente de validación manual en juego. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico sigue pendiente.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1103,10 +1103,29 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Rechazar auditorías concurrentes con snapshots/verificaciones y bloquearlas durante la recuperación automática inicial.
 - [x] Cancelar el Future de auditoría durante el apagado del servidor.
 - [x] Añadir pruebas unitarias de parejas válidas, payload corrupto, payload huérfano, payload ausente, rutas malformadas y symlinks.
-- [ ] Probar `/ncs storage audit` en un mundo con varios planetas y snapshots válidos, y comparar los totales con los archivos reales.
-- [ ] Corromper un payload y comprobar que se cuenta como pareja inválida sin alterar ningún archivo.
-- [ ] Añadir un payload huérfano y un archivo temporal, y comprobar que ambos aparecen en el resumen.
-- [ ] Confirmar que el servidor sigue respondiendo durante una auditoría de un archivo grande.
-- [ ] Confirmar que la auditoría no crea, elimina ni modifica journals, payloads ni manifiestos.
+- [x] Probar `/ncs storage audit` en un mundo con varios planetas y snapshots válidos, y comparar los totales con los archivos reales.
+- [x] Corromper un payload y comprobar que se cuenta como pareja inválida sin alterar ningún archivo.
+- [x] Añadir un payload huérfano y un archivo temporal, y comprobar que ambos aparecen en el resumen.
+- [x] Confirmar que el servidor sigue respondiendo durante una auditoría de un archivo grande.
+- [x] Confirmar que la auditoría no crea, elimina ni modifica journals, payloads ni manifiestos.
 
 **Límite de 0.26.0:** la auditoría no repara ni elimina archivos; solo clasifica el estado del archivo y sus parejas journal/payload. La restauración de snapshots en chunks activos, el almacenamiento de POI y las regiones de entidades siguen fuera de este incremento.
+
+### Fase 4 — Vista previa de reconciliación del manifiesto (0.27.0)
+
+- [x] Añadir un reconciliador de solo lectura que compara el manifiesto persistente con parejas journal/payload verificadas.
+- [x] Clasificar por separado las entradas del manifiesto que tienen snapshot verificable, las que no lo tienen y los snapshots verificados que faltan en el manifiesto.
+- [x] Excluir del conjunto de candidatos cualquier journal con payload ausente, corrupto o con metadatos/SHA-256 inconsistentes.
+- [x] Mantener el escaneo del journal y la verificación de cada payload en el trabajador de almacenamiento, usando recorrido streaming.
+- [x] Limitar las muestras de direcciones devueltas a cinco por categoría y no retener un inventario completo del archivo.
+- [x] Añadir `/ncs storage reconcile-preview`, asíncrono, con revisión del manifiesto y resumen explícito de solo lectura.
+- [x] Impedir operaciones de escritura/recuperación del manifiesto mientras la vista previa esté en curso; cancelar su Future al apagar el servidor.
+- [x] Añadir pruebas unitarias de estado consistente, candidatos válidos, entradas sin snapshot, payload corrupto, muestras acotadas y journal malformado.
+- [x] Extender CI para comprobar que la clase, el resultado y el comando están incluidos en el JAR.
+- [ ] En un mundo de prueba con un snapshot ya registrado, ejecutar `/ncs storage reconcile-preview` y comprobar que aparece como coincidente, sin candidatos ni entradas faltantes.
+- [ ] Crear un snapshot válido, retirar su entrada del manifiesto mediante `/ncs storage unregister` en ese chunk y comprobar que aparece como candidato, sin que el comando lo registre automáticamente.
+- [ ] Registrar un chunk sin snapshot con `/ncs storage register` y comprobar que aparece como entrada sin snapshot verificable, sin sugerir su eliminación.
+- [ ] Corromper un payload previamente válido y comprobar que no se ofrece como candidato; comparar con `/ncs storage audit`.
+- [ ] Ejecutar la vista previa sobre un archivo de varios snapshots y confirmar que el servidor sigue respondiendo y que el manifiesto/journals/payloads no cambian.
+
+**Límite de 0.27.0:** la vista previa solo cuenta y muestra muestras acotadas; no aplica altas ni bajas al manifiesto, no repara journals, no elimina payloads y no restaura datos NBT en chunks activos. Las decisiones de reparación automática y restauración continúan reservadas para fases posteriores.

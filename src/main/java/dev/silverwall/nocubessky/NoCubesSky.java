@@ -19,6 +19,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotArchiveAuditor;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotManifestReconciler;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -49,6 +50,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -66,6 +68,7 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotCommit pendingSnapshotCommit;
     private static PendingSnapshotVerification pendingSnapshotVerification;
     private static PendingSnapshotAudit pendingSnapshotAudit;
+    private static PendingSnapshotManifestPreview pendingSnapshotManifestPreview;
 
     @Override
     public void onInitialize() {
@@ -73,6 +76,7 @@ public final class NoCubesSky implements ModInitializer {
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            processPendingSnapshotManifestPreview();
             processPendingSnapshotAudit();
             processPendingSnapshotVerification();
             processPendingSnapshotCommit();
@@ -187,6 +191,76 @@ public final class NoCubesSky implements ModInitializer {
         }
     }
 
+    private static void processPendingSnapshotManifestPreview() {
+        PendingSnapshotManifestPreview pending = pendingSnapshotManifestPreview;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotManifestPreview = null;
+        try {
+            PlanetChunkSnapshotManifestReconciler.PreviewResult result = pending.future().get();
+            String message = "Snapshot manifest reconciliation preview finished"
+                    + " | manifest-revision=" + result.manifestRevision()
+                    + " | manifest-entries=" + result.manifestEntries()
+                    + " | journal-records=" + result.journalRecords()
+                    + " | journal-issues=" + result.journalIssues()
+                    + " | verified-pairs=" + result.verifiedPayloadPairs()
+                    + " | invalid-pairs=" + result.invalidJournalPayloadPairs()
+                    + " | already-matched=" + result.matchingManifestEntries()
+                    + " | addition-candidates=" + result.snapshotsMissingFromManifest()
+                    + " | manifest-without-verified-snapshot=" + result.manifestEntriesWithoutVerifiedSnapshot()
+                    + " | addition-sample=" + formatPreviewAddressSample(
+                            result.snapshotsMissingFromManifestSample())
+                    + " | no-snapshot-sample=" + formatPreviewAddressSample(
+                            result.manifestEntriesWithoutVerifiedSnapshotSample())
+                    + " | read-only=true | changes-applied=false";
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Snapshot manifest preview result collection was interrupted.", interrupted);
+            notifySnapshotManifestPreviewFailure(pending, "Preview result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.error("Snapshot manifest reconciliation preview failed.", cause == null ? failure : cause);
+            notifySnapshotManifestPreviewFailure(pending,
+                    reason == null ? "Unknown preview error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to report snapshot manifest preview result.", failure);
+            notifySnapshotManifestPreviewFailure(pending,
+                    "Unable to report preview result: " + failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotManifestPreviewFailure(
+            PendingSnapshotManifestPreview pending, String reason
+    ) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        if (player != null) {
+            player.sendMessage(Text.literal("Snapshot manifest preview failed: " + reason), false);
+        }
+    }
+
+    private static String formatPreviewAddressSample(List<PlanetChunkAddress> addresses) {
+        StringBuilder result = new StringBuilder("[");
+        for (int index = 0; index < addresses.size(); index++) {
+            if (index > 0) {
+                result.append(", ");
+            }
+            PlanetChunkAddress address = addresses.get(index);
+            result.append(address.planetId()).append("@(")
+                    .append(address.chunkX()).append(",").append(address.chunkZ()).append(")");
+        }
+        return result.append("]").toString();
+    }
+
     private static void notifySnapshotAuditFailure(PendingSnapshotAudit pending, String reason) {
         ServerPlayerEntity player = pending.world().getServer()
                 .getPlayerManager().getPlayer(pending.playerId());
@@ -252,7 +326,8 @@ public final class NoCubesSky implements ModInitializer {
     }
 
     private static boolean hasPendingSnapshotDiskOperation() {
-        return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null;
+        return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null
+                || pendingSnapshotManifestPreview != null;
     }
 
     private static void processPendingSnapshotCommit() {
@@ -328,6 +403,11 @@ public final class NoCubesSky implements ModInitializer {
         pendingSnapshotAudit = null;
         if (audit != null) {
             audit.future().cancel(true);
+        }
+        PendingSnapshotManifestPreview manifestPreview = pendingSnapshotManifestPreview;
+        pendingSnapshotManifestPreview = null;
+        if (manifestPreview != null) {
+            manifestPreview.future().cancel(true);
         }
         ExecutorService executor = snapshotCommitExecutor;
         snapshotCommitExecutor = null;
@@ -427,6 +507,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> showStartupSnapshotRecovery(context.getSource())))
                         .then(CommandManager.literal("audit")
                                 .executes(context -> auditPlanetChunkSnapshotArchive(context.getSource())))
+                        .then(CommandManager.literal("reconcile-preview")
+                                .executes(context -> previewPlanetChunkSnapshotManifest(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -966,6 +1048,12 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
+            return 0;
+        }
 
         ServerWorld world = player.getServerWorld();
         Universe universe = UniverseSavedData.get(world).universe();
@@ -1064,6 +1152,62 @@ public final class NoCubesSky implements ModInitializer {
         }
     }
 
+    private static int previewPlanetChunkSnapshotManifest(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before previewing manifest reconciliation."
+            ));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot disk worker is not available yet. Try again after server startup."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkManifestSavedData manifestData = PlanetChunkManifestSavedData.get(world, universe);
+        var manifestSnapshot = manifestData.manifest();
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
+        try {
+            Future<PlanetChunkSnapshotManifestReconciler.PreviewResult> future = executor.submit(
+                    () -> PlanetChunkSnapshotManifestReconciler.preview(archiveRoot, manifestSnapshot)
+            );
+            pendingSnapshotManifestPreview = new PendingSnapshotManifestPreview(
+                    future, world, player.getUuid()
+            );
+            source.sendFeedback(() -> Text.literal(
+                    "Snapshot manifest reconciliation preview queued asynchronously"
+                            + " | manifest-revision=" + manifestSnapshot.revision()
+                            + " | manifest-entries=" + manifestSnapshot.chunks().size()
+                            + " | archive-scan=streaming | mutations=none"
+            ), false);
+            return 1;
+        } catch (RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Snapshot manifest reconciliation preview could not be queued. Cause: "
+                            + failure.getMessage()
+            ));
+            return 0;
+        }
+    }
+
     private static int verifyCurrentPlanetChunkSnapshot(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -1127,6 +1271,12 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
+            return 0;
+        }
 
         Universe universe = UniverseSavedData.get(player.getServerWorld()).universe();
         var planet = universe.primaryPlanet();
@@ -1153,6 +1303,12 @@ public final class NoCubesSky implements ModInitializer {
             return 0;
         }
         if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
             return 0;
         }
 
@@ -1205,6 +1361,13 @@ public final class NoCubesSky implements ModInitializer {
             ServerWorld world,
             UUID universeId,
             String planetName,
+            UUID playerId
+    ) {
+    }
+
+    private record PendingSnapshotManifestPreview(
+            Future<PlanetChunkSnapshotManifestReconciler.PreviewResult> future,
+            ServerWorld world,
             UUID playerId
     ) {
     }
