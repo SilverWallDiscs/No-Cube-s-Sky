@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.26.0] - 2026-12-21
+
+### Added
+- Added `/ncs storage audit`, a read-only asynchronous audit of all snapshot journals and payload files belonging to the active universe.
+- The audit streams journal records and validates each linked payload without building a full in-memory inventory.
+- Reports valid journal/payload pairs, invalid or missing payloads, journal issues, orphan payload files, malformed paths, unsafe symbolic links, temporary files and unreadable planet directories.
+- Runs on the dedicated storage worker and returns only a compact summary to the server thread.
+- Audit operations are mutually exclusive with manual snapshot commits and verification, blocked during startup recovery and cancelled during server shutdown.
+- Added unit tests for valid pairs, corrupt/missing/orphan payloads, malformed paths, temporary files and symbolic links.
+
+### Notes
+- The audit is strictly read-only: it does not repair, move or delete archive files, and does not modify the persistent chunk manifest.
+- Manual in-game responsiveness and non-mutation checks remain required.
+
+
 ## [0.25.0] - 2026-12-21
 
 ### Changed

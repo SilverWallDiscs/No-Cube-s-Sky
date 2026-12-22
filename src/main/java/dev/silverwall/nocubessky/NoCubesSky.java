@@ -18,6 +18,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
 import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotArchiveAuditor;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -64,6 +65,7 @@ public final class NoCubesSky implements ModInitializer {
     private static ExecutorService snapshotCommitExecutor;
     private static PendingSnapshotCommit pendingSnapshotCommit;
     private static PendingSnapshotVerification pendingSnapshotVerification;
+    private static PendingSnapshotAudit pendingSnapshotAudit;
 
     @Override
     public void onInitialize() {
@@ -71,6 +73,7 @@ public final class NoCubesSky implements ModInitializer {
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            processPendingSnapshotAudit();
             processPendingSnapshotVerification();
             processPendingSnapshotCommit();
             processStartupSnapshotRecovery();
@@ -142,6 +145,56 @@ public final class NoCubesSky implements ModInitializer {
         return 1;
     }
 
+    private static void processPendingSnapshotAudit() {
+        PendingSnapshotAudit pending = pendingSnapshotAudit;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotAudit = null;
+        try {
+            PlanetChunkSnapshotArchiveAuditor.AuditResult result = pending.future().get();
+            String message = "Snapshot archive audit finished"
+                    + " | journal-records=" + result.journalRecords()
+                    + " | journal-issues=" + result.journalIssues()
+                    + " | verified-pairs=" + result.verifiedPayloadPairs()
+                    + " | invalid-pairs=" + result.invalidPayloadPairs()
+                    + " | payload-files=" + result.payloadFiles()
+                    + " | orphan-payloads=" + result.orphanPayloadFiles()
+                    + " | malformed-paths=" + result.malformedPayloadEntries()
+                    + " | unsafe-symlinks=" + result.unsafeEntries()
+                    + " | temporary-files=" + result.temporaryFiles()
+                    + " | unreadable-directories=" + result.unreadableDirectories()
+                    + " | read-only=true";
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Snapshot archive audit result collection was interrupted.", interrupted);
+            notifySnapshotAuditFailure(pending, "Audit result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.error("Snapshot archive audit failed.", cause == null ? failure : cause);
+            notifySnapshotAuditFailure(pending, reason == null ? "Unknown audit error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to report snapshot archive audit result.", failure);
+            notifySnapshotAuditFailure(pending, "Unable to report audit result: " + failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotAuditFailure(PendingSnapshotAudit pending, String reason) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        if (player != null) {
+            player.sendMessage(Text.literal("Snapshot archive audit failed: " + reason), false);
+        }
+    }
+
     private static void processPendingSnapshotVerification() {
         PendingSnapshotVerification pending = pendingSnapshotVerification;
         if (pending == null || !pending.future().isDone()) {
@@ -199,7 +252,7 @@ public final class NoCubesSky implements ModInitializer {
     }
 
     private static boolean hasPendingSnapshotDiskOperation() {
-        return pendingSnapshotCommit != null || pendingSnapshotVerification != null;
+        return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null;
     }
 
     private static void processPendingSnapshotCommit() {
@@ -270,6 +323,11 @@ public final class NoCubesSky implements ModInitializer {
         pendingSnapshotVerification = null;
         if (verification != null) {
             verification.future().cancel(true);
+        }
+        PendingSnapshotAudit audit = pendingSnapshotAudit;
+        pendingSnapshotAudit = null;
+        if (audit != null) {
+            audit.future().cancel(true);
         }
         ExecutorService executor = snapshotCommitExecutor;
         snapshotCommitExecutor = null;
@@ -367,6 +425,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> recoverCurrentPlanetChunkSnapshot(context.getSource())))
                         .then(CommandManager.literal("recovery")
                                 .executes(context -> showStartupSnapshotRecovery(context.getSource())))
+                        .then(CommandManager.literal("audit")
+                                .executes(context -> auditPlanetChunkSnapshotArchive(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -953,6 +1013,57 @@ public final class NoCubesSky implements ModInitializer {
         }
     }
 
+    private static int auditPlanetChunkSnapshotArchive(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before auditing the archive."
+            ));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot disk worker is not available yet. Try again after server startup."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
+        try {
+            Future<PlanetChunkSnapshotArchiveAuditor.AuditResult> future = executor.submit(
+                    () -> PlanetChunkSnapshotArchiveAuditor.audit(archiveRoot, universe.id())
+            );
+            pendingSnapshotAudit = new PendingSnapshotAudit(
+                    future, world, universe.id(), universe.primaryPlanet().name(), player.getUuid()
+            );
+            source.sendFeedback(() -> Text.literal(
+                    "Snapshot archive audit queued asynchronously | planet-scope=all-universe-planets"
+                            + " | disk-audit=queued | mutations=none"
+            ), false);
+            return 1;
+        } catch (RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Snapshot archive audit could not be queued. Cause: " + failure.getMessage()
+            ));
+            return 0;
+        }
+    }
+
     private static int verifyCurrentPlanetChunkSnapshot(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -1089,6 +1200,15 @@ public final class NoCubesSky implements ModInitializer {
         }
         return 1;
     }
+    private record PendingSnapshotAudit(
+            Future<PlanetChunkSnapshotArchiveAuditor.AuditResult> future,
+            ServerWorld world,
+            UUID universeId,
+            String planetName,
+            UUID playerId
+    ) {
+    }
+
     private record PendingSnapshotVerification(
             Future<SnapshotPayloadVerifier.VerificationResult> future,
             ServerWorld world,

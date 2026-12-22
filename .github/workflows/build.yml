@@ -84,6 +84,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor$AuditResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotCommitter.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore$Receipt.class'
@@ -122,6 +124,10 @@ jobs:
           grep -Fq 'processPendingSnapshotCommit()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'processPendingSnapshotVerification()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'SnapshotPayloadVerifier.verify(journal, store, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkSnapshotArchiveAuditor.audit(archiveRoot, universe.id())' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'processPendingSnapshotAudit()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("audit")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'read-only=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

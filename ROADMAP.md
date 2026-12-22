@@ -1085,9 +1085,28 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Serializar verificaciones y commits mediante el mismo trabajador de disco y rechazar operaciones simultáneas.
 - [x] Evitar verificaciones durante la recuperación automática inicial y cancelar el Future pendiente al apagar el servidor.
 - [x] Añadir tests de pareja journal/payload válida, journal ausente y snapshot reemplazado parcialmente/inconsistente.
-- [ ] Comprobar en juego que `/ncs storage verify` devuelve inmediatamente el estado encolado.
-- [ ] Verificar que el resultado final confirma `journal-matched=true` y conserva el estado del manifiesto.
-- [ ] Corromper el payload o el journal y confirmar que la verificación rechaza la pareja sin modificar el manifiesto.
-- [ ] Ejecutar verificación y snapshot consecutivos y confirmar que nunca se solapan operaciones.
+- [x] Comprobar en juego que `/ncs storage verify` devuelve inmediatamente el estado encolado.
+- [x] Verificar que el resultado final confirma `journal-matched=true` y conserva el estado del manifiesto.
+- [x] Corromper el payload o el journal y confirmar que la verificación rechaza la pareja sin modificar el manifiesto.
+- [x] Ejecutar verificación y snapshot consecutivos y confirmar que nunca se solapan operaciones.
 
 **Límite de 0.25.0:** la validación manual del journal/payload pasa al trabajador único, pero no restaura NBT en el chunk activo ni modifica el manifiesto. La serialización de chunks vivos y la aplicación de datos Minecraft continúan en el hilo del servidor. La recuperación automática conserva su propio trabajador y cola limitada.
+
+### Fase 4 — Auditoría integral de snapshots (0.26.0)
+
+- [x] Añadir un auditor de solo lectura que procesa journals de forma streaming y valida cada payload asociado.
+- [x] Detectar journals válidos, incidencias de journal, parejas payload/journal inválidas y payloads ausentes.
+- [x] Recorrer los directorios de planetas sin materializar listas completas y detectar payloads huérfanos.
+- [x] Identificar rutas de payload malformadas, archivos temporales y entradas simbólicas inseguras sin seguir symlinks.
+- [x] Mantener toda la lectura/verificación de archivos en el trabajador de almacenamiento; el hilo del servidor solo recibe un resumen compacto.
+- [x] Añadir `/ncs storage audit` como comando asíncrono y estrictamente no destructivo.
+- [x] Rechazar auditorías concurrentes con snapshots/verificaciones y bloquearlas durante la recuperación automática inicial.
+- [x] Cancelar el Future de auditoría durante el apagado del servidor.
+- [x] Añadir pruebas unitarias de parejas válidas, payload corrupto, payload huérfano, payload ausente, rutas malformadas y symlinks.
+- [ ] Probar `/ncs storage audit` en un mundo con varios planetas y snapshots válidos, y comparar los totales con los archivos reales.
+- [ ] Corromper un payload y comprobar que se cuenta como pareja inválida sin alterar ningún archivo.
+- [ ] Añadir un payload huérfano y un archivo temporal, y comprobar que ambos aparecen en el resumen.
+- [ ] Confirmar que el servidor sigue respondiendo durante una auditoría de un archivo grande.
+- [ ] Confirmar que la auditoría no crea, elimina ni modifica journals, payloads ni manifiestos.
+
+**Límite de 0.26.0:** la auditoría no repara ni elimina archivos; solo clasifica el estado del archivo y sus parejas journal/payload. La restauración de snapshots en chunks activos, el almacenamiento de POI y las regiones de entidades siguen fuera de este incremento.
