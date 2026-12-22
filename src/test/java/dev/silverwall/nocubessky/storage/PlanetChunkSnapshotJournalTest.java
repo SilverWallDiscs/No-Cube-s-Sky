@@ -108,6 +108,78 @@ class PlanetChunkSnapshotJournalTest {
     }
 
     @Test
+    void scanEnumeratesRecordsAcrossPlanetsInStableOrder() throws IOException {
+        PlanetChunkSnapshotJournal journal =
+                new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress laterPlanet = new PlanetChunkAddress(UNIVERSE, OTHER_PLANET, 0, 0);
+        PlanetChunkAddress laterChunk = new PlanetChunkAddress(UNIVERSE, PLANET, 2, 0);
+        PlanetChunkAddress earlierChunk = new PlanetChunkAddress(UNIVERSE, PLANET, -2, 0);
+        journal.writeIntent(recordFor(laterPlanet, new byte[]{3}));
+        journal.writeIntent(recordFor(laterChunk, new byte[]{2}));
+        journal.writeIntent(recordFor(earlierChunk, new byte[]{1}));
+
+        PlanetChunkSnapshotJournal.ScanResult scan = journal.scan();
+
+        assertEquals(
+                java.util.List.of(
+                        recordFor(earlierChunk, new byte[]{1}),
+                        recordFor(laterChunk, new byte[]{2}),
+                        recordFor(laterPlanet, new byte[]{3})
+                ),
+                scan.records()
+        );
+        assertTrue(scan.issues().isEmpty());
+    }
+
+    @Test
+    void scanReportsCorruptRecordWithoutHidingOtherValidRecords() throws IOException {
+        PlanetChunkSnapshotJournal journal =
+                new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress valid = new PlanetChunkAddress(UNIVERSE, PLANET, 0, 0);
+        PlanetChunkAddress corrupt = new PlanetChunkAddress(UNIVERSE, PLANET, 1, 0);
+        journal.writeIntent(recordFor(valid, new byte[]{1}));
+        journal.writeIntent(recordFor(corrupt, new byte[]{2}));
+        Path corruptFile = journal.filePathFor(corrupt);
+        byte[] corrupted = Files.readAllBytes(corruptFile);
+        corrupted[corrupted.length - 1] ^= 0x7F;
+        Files.write(corruptFile, corrupted);
+
+        PlanetChunkSnapshotJournal.ScanResult scan = journal.scan();
+
+        assertEquals(java.util.List.of(recordFor(valid, new byte[]{1})), scan.records());
+        assertEquals(1, scan.issues().size());
+        assertTrue(scan.issues().get(0).reason().contains("checksum"));
+    }
+
+    @Test
+    void scanIgnoresTemporaryFilesAndReportsNonCanonicalJournalNames() throws IOException {
+        PlanetChunkSnapshotJournal journal =
+                new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress valid = new PlanetChunkAddress(UNIVERSE, PLANET, 4, 5);
+        journal.writeIntent(recordFor(valid, new byte[]{1}));
+        Path planetDirectory = journal.filePathFor(valid).getParent();
+        Files.writeString(planetDirectory.resolve("4_5.txn.tmp"), "unfinished");
+        Files.writeString(planetDirectory.resolve("bad.txn"), "invalid");
+
+        PlanetChunkSnapshotJournal.ScanResult scan = journal.scan();
+
+        assertEquals(java.util.List.of(recordFor(valid, new byte[]{1})), scan.records());
+        assertEquals(1, scan.issues().size());
+        assertTrue(scan.issues().get(0).reason().contains("filename"));
+    }
+
+    @Test
+    void scanOfMissingJournalDirectoryIsEmpty() throws IOException {
+        PlanetChunkSnapshotJournal journal =
+                new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+
+        PlanetChunkSnapshotJournal.ScanResult scan = journal.scan();
+
+        assertTrue(scan.records().isEmpty());
+        assertTrue(scan.issues().isEmpty());
+    }
+
+    @Test
     void snapshotRecordRejectsInvalidTimestampLengthAndDigest() {
         PlanetChunkAddress address = new PlanetChunkAddress(UNIVERSE, PLANET, 0, 0);
 

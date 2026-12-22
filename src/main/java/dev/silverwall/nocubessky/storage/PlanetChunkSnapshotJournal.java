@@ -9,13 +9,18 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
@@ -173,6 +178,104 @@ public final class PlanetChunkSnapshotJournal {
         }
     }
 
+    /**
+     * Enumerates every valid transaction record below this universe's journal root.
+     * Malformed files are reported individually so one damaged record cannot hide
+     * otherwise recoverable chunks.
+     */
+    public ScanResult scan() throws IOException {
+        Path journalDirectory = rootDirectory.resolve(".snapshot-journal");
+        if (!Files.exists(journalDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            return new ScanResult(List.of(), List.of());
+        }
+        if (!Files.isDirectory(journalDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Snapshot journal root is not a directory.");
+        }
+
+        List<SnapshotRecord> records = new ArrayList<>();
+        List<ScanIssue> issues = new ArrayList<>();
+        try (DirectoryStream<Path> planetDirectories = Files.newDirectoryStream(journalDirectory)) {
+            for (Path planetDirectory : planetDirectories) {
+                if (!Files.isDirectory(planetDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+
+                UUID planetId;
+                String planetDirectoryName = planetDirectory.getFileName().toString();
+                try {
+                    planetId = UUID.fromString(planetDirectoryName);
+                    if (!planetId.toString().equals(planetDirectoryName)) {
+                        throw new IllegalArgumentException("Planet directory UUID is not canonical.");
+                    }
+                } catch (IllegalArgumentException invalidDirectory) {
+                    issues.add(new ScanIssue(planetDirectory.toString(), invalidDirectory.getMessage()));
+                    continue;
+                }
+
+                try (DirectoryStream<Path> journalFiles = Files.newDirectoryStream(planetDirectory)) {
+                    for (Path journalFile : journalFiles) {
+                        if (!Files.isRegularFile(journalFile, LinkOption.NOFOLLOW_LINKS)) {
+                            continue;
+                        }
+                        String fileName = journalFile.getFileName().toString();
+                        if (!fileName.endsWith(".txn")) {
+                            continue;
+                        }
+
+                        try {
+                            String coordinates = fileName.substring(0, fileName.length() - 4);
+                            int separator = coordinates.indexOf('_');
+                            if (separator <= 0
+                                    || separator != coordinates.lastIndexOf('_')
+                                    || separator == coordinates.length() - 1) {
+                                throw new IllegalArgumentException("Journal filename must be <chunkX>_<chunkZ>.txn.");
+                            }
+                            String chunkXText = coordinates.substring(0, separator);
+                            String chunkZText = coordinates.substring(separator + 1);
+                            int chunkX = Integer.parseInt(chunkXText);
+                            int chunkZ = Integer.parseInt(chunkZText);
+                            if (!Integer.toString(chunkX).equals(chunkXText)
+                                    || !Integer.toString(chunkZ).equals(chunkZText)) {
+                                throw new IllegalArgumentException("Journal chunk coordinates are not canonical integers.");
+                            }
+
+                            PlanetChunkAddress address = new PlanetChunkAddress(
+                                    universeId, planetId, chunkX, chunkZ
+                            );
+                            Optional<SnapshotRecord> record = read(address);
+                            if (record.isPresent()) {
+                                records.add(record.orElseThrow());
+                            } else {
+                                issues.add(new ScanIssue(
+                                        journalFile.toString(),
+                                        "Journal file disappeared before it could be read."
+                                ));
+                            }
+                        } catch (IOException | IllegalArgumentException invalidRecord) {
+                            issues.add(new ScanIssue(
+                                    journalFile.toString(),
+                                    String.valueOf(invalidRecord.getMessage())
+                            ));
+                        }
+                    }
+                } catch (IOException directoryFailure) {
+                    issues.add(new ScanIssue(
+                            planetDirectory.toString(),
+                            "Unable to enumerate planet journal directory: " + directoryFailure.getMessage()
+                    ));
+                }
+            }
+        } catch (IOException scanFailure) {
+            throw new IOException("Unable to enumerate snapshot journal root.", scanFailure);
+        }
+
+        records.sort(Comparator
+                .comparing((SnapshotRecord record) -> record.address().planetId().toString())
+                .thenComparingInt(record -> record.address().chunkX())
+                .thenComparingInt(record -> record.address().chunkZ()));
+        return new ScanResult(records, issues);
+    }
+
     public boolean hasRecord(PlanetChunkAddress address) {
         requireOwnedAddress(address);
         return Files.isRegularFile(filePathFor(address));
@@ -231,6 +334,20 @@ public final class PlanetChunkSnapshotJournal {
     public static String sha256Hex(byte[] value) {
         Objects.requireNonNull(value, "value");
         return HexFormat.of().formatHex(sha256(value));
+    }
+
+    public record ScanIssue(String file, String reason) {
+        public ScanIssue {
+            Objects.requireNonNull(file, "file");
+            Objects.requireNonNull(reason, "reason");
+        }
+    }
+
+    public record ScanResult(List<SnapshotRecord> records, List<ScanIssue> issues) {
+        public ScanResult {
+            records = List.copyOf(records);
+            issues = List.copyOf(issues);
+        }
     }
 
     public record SnapshotRecord(

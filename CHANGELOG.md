@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.18.0] - 2026-12-22
+
+### Added
+- Added safe startup enumeration of every per-planet journal directory and logical chunk record.
+- Added canonical UUID/coordinate path validation, no-follow filesystem traversal, per-record checksum validation and isolated scan issues so one damaged file does not block valid journals.
+- Added automatic server-start recovery that validates each retained journal against its archived compressed chunk payload before reconciling the persistent logical chunk manifest.
+- Batched manifest persistence into one Overworld PersistentStateManager save after all verified records have been processed.
+- Added recovery summary logging and per-record warnings while allowing the server to continue when an individual journal or payload is invalid.
+- Added unit tests for deterministic multi-planet scanning, corrupt-record isolation and empty/malformed journal directories.
+
+### Notes
+- Startup recovery repairs only the logical chunk manifest from payloads that match their journal. It does not deserialize snapshots into live chunks, replace vanilla region files, or capture POI/entity-region data.
+
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

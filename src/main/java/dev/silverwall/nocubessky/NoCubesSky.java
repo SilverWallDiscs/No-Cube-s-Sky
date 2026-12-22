@@ -17,6 +17,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkAddress;
 import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
 import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
@@ -30,6 +31,7 @@ import dev.silverwall.nocubessky.worldgen.PlanetWorldgen;
 import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.command.CommandManager;
@@ -56,6 +58,29 @@ public final class NoCubesSky implements ModInitializer {
         PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            try {
+                PlanetChunkSnapshotRecovery.RecoveryReport report =
+                        PlanetChunkSnapshotRecovery.recoverAll(server.getOverworld());
+                if (report.discoveredRecords() > 0 || report.rejectedRecords() > 0) {
+                    LOGGER.info(
+                            "Automatic chunk snapshot recovery finished | discovered={} | reconciled={} "
+                                    + "| already-consistent={} | rejected={} | manifest-saved={}",
+                            report.discoveredRecords(),
+                            report.reconciledRecords(),
+                            report.alreadyConsistentRecords(),
+                            report.rejectedRecords(),
+                            report.manifestSaved()
+                    );
+                }
+            } catch (IOException | RuntimeException failure) {
+                LOGGER.error(
+                        "Automatic chunk snapshot recovery could not complete. The server will continue "
+                                + "and retained journal records can be checked manually.",
+                        failure
+                );
+            }
+        });
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
