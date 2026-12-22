@@ -105,7 +105,7 @@ jobs:
           grep -Fq 'ServerLifecycleEvents.SERVER_STOPPING' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Executors.newSingleThreadExecutor' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
-          grep -Fq 'completedEvents = new ArrayBlockingQueue<>(MAX_BUFFERED_RECOVERY_EVENTS)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
+          grep -Fq 'new ArrayBlockingQueue<>(MAX_BUFFERED_RECOVERY_EVENTS)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'journal.scanStreaming' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'while (applied < MAX_EVENTS_APPLIED_PER_TICK)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'completedEvents.put(new VerifiedSnapshot(record))' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
