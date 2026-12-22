@@ -2,6 +2,19 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.21.0] - 2026-12-21
+
+### Added
+- Moved complete snapshot-journal directory enumeration, filename/identity parsing and journal checksum validation onto the existing dedicated single-thread recovery worker.
+- Kept journal scan results immutable and collected them only after the future completes; scan issues are logged and counted on the server thread.
+- Added explicit journal-scan completion/in-flight state to recovery progress and startup/final log messages.
+- Kept payload verification sequential on the same worker, with at most one verification in flight, while manifest updates and the final save remain on the server thread.
+- Extended CI source guards to ensure journal scanning is submitted to the I/O worker and the server only collects a completed scan.
+
+### Notes
+- The server startup callback now schedules the scan instead of enumerating journal files itself. Recovery metadata application remains server-thread-only; snapshots are still not restored into live chunks and vanilla region files are not replaced.
+- In-game responsiveness, shutdown/retry and TPS measurements remain pending manual validation.
+
 ## [0.20.0] - 2026-12-21
 
 ### Added

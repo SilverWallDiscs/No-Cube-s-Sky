@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0` y escaneo/validación asíncronos de journals en ese mismo trabajador en `0.21.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1016,4 +1016,19 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Medir TPS y tiempo total de recuperación con varios snapshots grandes.
 
 **Límite de 0.20.0:** solo las lecturas de payload y su validación se ejecutan en el trabajador. La enumeración inicial de journals y la actualización/guardado del manifiesto siguen en el hilo del servidor. No se restaura NBT en chunks activos ni se sustituyen los archivos region vanilla. La fase permanece abierta hasta pruebas manuales y mediciones.
+
+### Fase 4 — Escaneo asíncrono del journal (0.21.0)
+
+- [x] Mover la enumeración de directorios por planeta y archivos `.txn` al trabajador de disco dedicado.
+- [x] Ejecutar en el trabajador el análisis de nombres, validación de UUID/coordenadas y lectura/verificación del checksum de cada journal.
+- [x] Recoger el resultado inmutable del escaneo únicamente después de que el Future haya terminado, sin bloquear el hilo del servidor.
+- [x] Mantener escaneo y verificación de payloads en un único trabajador secuencial y con concurrencia acotada.
+- [x] Contabilizar y registrar incidencias del escaneo desde el hilo principal; el trabajador no modifica PersistentState ni objetos del mundo.
+- [x] Exponer el estado del escaneo en progreso y añadir guardas CI para comprobar la ruta asíncrona.
+- [ ] Probar con un mundo que contenga muchos journals y confirmar que el servidor continúa respondiendo durante el escaneo.
+- [ ] Apagar el servidor durante el escaneo y comprobar que los journals retenidos se vuelven a procesar al reiniciar.
+- [ ] Medir TPS, tiempo de escaneo y memoria máxima con un conjunto grande de registros.
+
+**Límite de 0.21.0:** el escaneo inicial, la validación de journals y la verificación/lectura de payloads ya usan el trabajador de disco. El hilo del servidor sigue siendo responsable de actualizar y guardar el manifiesto. Esta versión no restaura snapshots NBT en chunks activos, no sustituye archivos region vanilla y no incorpora POI ni datos de entidades. La fase permanece abierta hasta las pruebas manuales y de rendimiento.
+
 

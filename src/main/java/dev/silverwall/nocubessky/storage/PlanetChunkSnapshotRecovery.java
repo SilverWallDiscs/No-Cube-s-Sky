@@ -23,9 +23,10 @@ import java.util.concurrent.Future;
  * Incremental reconciliation of durable chunk snapshot intents with their
  * verified payloads and the Overworld-persisted logical chunk manifest.
  *
- * <p>Journal discovery happens once after the server starts. Payload reads and
- * checksum verification run on a dedicated single-thread I/O worker; verified
- * results are applied to the persistent manifest on the server tick thread.</p>
+ * <p>Journal enumeration, journal validation, payload reads and checksum
+ * verification run sequentially on a dedicated single-thread I/O worker.
+ * Completed results are collected and applied to persistent Minecraft state
+ * only from the server tick thread.</p>
  *
  * <p>This recovery deliberately does not deserialize payloads into live chunks
  * or rewrite vanilla region files. It only repairs metadata whose archived
@@ -54,99 +55,76 @@ public final class PlanetChunkSnapshotRecovery {
 
         Universe universe = UniverseSavedData.get(overworld).universe();
         PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(archiveRoot, universe.id());
-        PlanetChunkSnapshotJournal.ScanResult scan = journal.scan();
-        for (PlanetChunkSnapshotJournal.ScanIssue issue : scan.issues()) {
-            NoCubesSky.LOGGER.warn(
-                    "Skipping invalid snapshot journal file {}: {}",
-                    issue.file(),
-                    issue.reason()
-            );
-        }
-
-        if (scan.records().isEmpty()) {
-            return RecoverySession.emptyWithRejected(scan.issues().size());
-        }
-
         PlanetChunkPayloadStore payloadStore = new PlanetChunkPayloadStore(archiveRoot, universe.id());
         PlanetChunkManifestSavedData manifest =
                 PlanetChunkManifestSavedData.get(overworld, universe);
-        return new RecoverySession(
-                overworld,
-                scan.records(),
-                scan.issues().size(),
-                payloadStore,
-                manifest
-        );
+        return new RecoverySession(overworld, journal, payloadStore, manifest);
     }
 
     public static final class RecoverySession {
         private final ServerWorld overworld;
-        private final RecoveryBatchCursor<PlanetChunkSnapshotJournal.SnapshotRecord> cursor;
+        private RecoveryBatchCursor<PlanetChunkSnapshotJournal.SnapshotRecord> cursor;
         private final PlanetChunkPayloadStore payloadStore;
         private final PlanetChunkManifestSavedData manifest;
         private final ExecutorService ioExecutor;
-        private final int discoveredRecords;
+        private Future<PlanetChunkSnapshotJournal.ScanResult> pendingScan;
+        private Future<?> pendingVerification;
+        private PlanetChunkSnapshotJournal.SnapshotRecord pendingRecord;
+        private int discoveredRecords;
         private int processedRecords;
         private int reconciledRecords;
         private int alreadyConsistentRecords;
         private int rejectedRecords;
+        private boolean scanComplete;
         private boolean manifestChanged;
         private boolean manifestSaved;
         private boolean completed;
         private boolean cancelled;
-        private Future<?> pendingVerification;
-        private PlanetChunkSnapshotJournal.SnapshotRecord pendingRecord;
 
         private RecoverySession(
                 ServerWorld overworld,
-                List<PlanetChunkSnapshotJournal.SnapshotRecord> records,
-                int initialRejectedRecords,
+                PlanetChunkSnapshotJournal journal,
                 PlanetChunkPayloadStore payloadStore,
                 PlanetChunkManifestSavedData manifest
         ) {
             this.overworld = Objects.requireNonNull(overworld, "overworld");
-            this.cursor = new RecoveryBatchCursor<>(records);
+            Objects.requireNonNull(journal, "journal");
             this.payloadStore = Objects.requireNonNull(payloadStore, "payloadStore");
             this.manifest = Objects.requireNonNull(manifest, "manifest");
-            this.discoveredRecords = records.size();
-            this.rejectedRecords = initialRejectedRecords;
             this.ioExecutor = Executors.newSingleThreadExecutor(task -> {
                 Thread worker = new Thread(task, "NoCubesSky-Snapshot-Recovery-IO");
                 worker.setDaemon(true);
                 return worker;
             });
-            this.completed = records.isEmpty();
-            if (this.completed) {
-                this.ioExecutor.shutdown();
-            }
+            this.pendingScan = ioExecutor.submit(journal::scan);
         }
 
-        private RecoverySession(int initialRejectedRecords) {
+        private RecoverySession() {
             this.overworld = null;
             this.cursor = new RecoveryBatchCursor<>(List.of());
             this.payloadStore = null;
             this.manifest = null;
             this.ioExecutor = null;
-            this.discoveredRecords = 0;
-            this.rejectedRecords = initialRejectedRecords;
+            this.scanComplete = true;
             this.completed = true;
         }
 
         private static RecoverySession empty() {
-            return new RecoverySession(0);
-        }
-
-        private static RecoverySession emptyWithRejected(int rejectedRecords) {
-            return new RecoverySession(rejectedRecords);
+            return new RecoverySession();
         }
 
         /**
-         * Polls the outstanding I/O task and schedules at most one next payload.
-         * This method must be called from END_SERVER_TICK. It never waits for
-         * disk I/O and persists the manifest once, after all results are applied.
+         * Polls journal enumeration and payload I/O without waiting on disk.
+         * This method must be called from END_SERVER_TICK. The worker performs
+         * filesystem work only; manifest mutation and persistence stay here.
          */
         public RecoveryProgress tick() {
             if (completed || cancelled) {
+                return progress();
+            }
+
+            applyCompletedScan();
+            if (!scanComplete) {
                 return progress();
             }
 
@@ -163,15 +141,46 @@ public final class PlanetChunkSnapshotRecovery {
             }
 
             if (cursor.isComplete() && pendingVerification == null) {
-                if (manifestChanged) {
-                    overworld.getServer().getOverworld().getPersistentStateManager().save();
-                    manifestSaved = true;
-                }
-                completed = true;
-                ioExecutor.shutdown();
+                finish();
             }
 
             return progress();
+        }
+
+        private void applyCompletedScan() {
+            if (pendingScan == null || !pendingScan.isDone()) {
+                return;
+            }
+
+            try {
+                PlanetChunkSnapshotJournal.ScanResult scan = pendingScan.get();
+                pendingScan = null;
+                discoveredRecords = scan.records().size();
+                rejectedRecords += scan.issues().size();
+                for (PlanetChunkSnapshotJournal.ScanIssue issue : scan.issues()) {
+                    NoCubesSky.LOGGER.warn(
+                            "Skipping invalid snapshot journal file {}: {}",
+                            issue.file(),
+                            issue.reason()
+                    );
+                }
+                cursor = new RecoveryBatchCursor<>(scan.records());
+                scanComplete = true;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(
+                        "Interrupted while collecting the completed snapshot journal scan.",
+                        interrupted
+                );
+            } catch (ExecutionException | CancellationException scanFailure) {
+                Throwable cause = scanFailure instanceof ExecutionException
+                        ? scanFailure.getCause()
+                        : scanFailure;
+                throw new IllegalStateException(
+                        "Unable to enumerate snapshot journal records.",
+                        cause == null ? scanFailure : cause
+                );
+            }
         }
 
         private void applyCompletedVerification() {
@@ -215,6 +224,15 @@ public final class PlanetChunkSnapshotRecovery {
             }
         }
 
+        private void finish() {
+            if (manifestChanged) {
+                overworld.getServer().getOverworld().getPersistentStateManager().save();
+                manifestSaved = true;
+            }
+            completed = true;
+            ioExecutor.shutdown();
+        }
+
         /**
          * Cancels outstanding disk work during server shutdown. Journals remain
          * untouched, so an incomplete session is safely retried next startup.
@@ -224,6 +242,10 @@ public final class PlanetChunkSnapshotRecovery {
                 return;
             }
             cancelled = true;
+            if (pendingScan != null) {
+                pendingScan.cancel(true);
+                pendingScan = null;
+            }
             if (pendingVerification != null) {
                 pendingVerification.cancel(true);
                 pendingVerification = null;
@@ -239,6 +261,8 @@ public final class PlanetChunkSnapshotRecovery {
                     reconciledRecords,
                     alreadyConsistentRecords,
                     rejectedRecords,
+                    scanComplete,
+                    pendingScan != null && !pendingScan.isDone(),
                     completed,
                     manifestSaved,
                     pendingVerification != null
@@ -260,6 +284,8 @@ public final class PlanetChunkSnapshotRecovery {
             int reconciledRecords,
             int alreadyConsistentRecords,
             int rejectedRecords,
+            boolean journalScanComplete,
+            boolean journalScanInFlight,
             boolean complete,
             boolean manifestSaved,
             boolean verificationInFlight

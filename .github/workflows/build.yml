@@ -100,6 +100,8 @@ jobs:
           grep -Fq 'ServerLifecycleEvents.SERVER_STOPPING' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Executors.newSingleThreadExecutor' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
+          grep -Fq 'pendingScan = ioExecutor.submit(journal::scan)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
+          grep -Fq 'pendingScan.get()' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'ServerLifecycleEvents.SERVER_STARTED' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'ServerTickEvents.END_SERVER_TICK' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkSnapshotRecovery.begin' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

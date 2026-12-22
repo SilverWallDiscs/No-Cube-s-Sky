@@ -70,7 +70,8 @@ public final class NoCubesSky implements ModInitializer {
                     logSnapshotRecoveryFinished(progress);
                 } else {
                     LOGGER.info(
-                            "Queued asynchronous chunk snapshot recovery | discovered={} | max-in-flight={}",
+                            "Queued asynchronous chunk snapshot recovery | journal-scan-in-flight={} | discovered={} | max-in-flight={}",
+                            progress.journalScanInFlight(),
                             progress.discoveredRecords(),
                             PlanetChunkSnapshotRecovery.MAX_IN_FLIGHT_VERIFICATIONS
                     );
@@ -133,12 +134,13 @@ public final class NoCubesSky implements ModInitializer {
         }
         LOGGER.info(
                 "Automatic chunk snapshot recovery finished | discovered={} | processed={} | reconciled={} "
-                        + "| already-consistent={} | rejected={} | manifest-saved={} | io-in-flight={}",
+                        + "| already-consistent={} | rejected={} | journal-scan-complete={} | manifest-saved={} | io-in-flight={}",
                 progress.discoveredRecords(),
                 progress.processedRecords(),
                 progress.reconciledRecords(),
                 progress.alreadyConsistentRecords(),
                 progress.rejectedRecords(),
+                progress.journalScanComplete(),
                 progress.manifestSaved(),
                 progress.verificationInFlight()
         );
