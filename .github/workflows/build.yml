@@ -84,6 +84,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotCommitter.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore$Receipt.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkPayloadStore$StoredPayload.class'
@@ -116,6 +117,9 @@ jobs:
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("recover")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("recovery")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'snapshotCommitExecutor.submit' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'processPendingSnapshotCommit()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'Snapshot commit failed' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'private static int showStartupSnapshotRecovery' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'progress.bufferedEvents()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           jar tf "$jar_file" | grep -Fq 'data/no-cubes-sky/worldgen/world_preset/square_planet.json'

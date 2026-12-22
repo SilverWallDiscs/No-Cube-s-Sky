@@ -1055,8 +1055,23 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Mostrar actividad del trabajador, ocupación/capacidad de la cola y límite de aplicación por tick.
 - [x] Mantener el comando estrictamente de solo lectura, sin acceso a archivos ni mutaciones del manifiesto.
 - [x] Permitir la consulta desde jugador y consola del servidor.
-- [ ] Verificar en un servidor dedicado que el comando refleja cambios de progreso mientras se recuperan muchos snapshots.
-- [ ] Confirmar que la consulta funciona con cola vacía, parcialmente llena y bajo back-pressure.
-- [ ] Comprobar el mensaje cuando no hay recuperación activa y después de completar la recuperación.
+- [x] Verificar en un servidor dedicado que el comando refleja cambios de progreso mientras se recuperan muchos snapshots.
+- [x] Confirmar que la consulta funciona con cola vacía, parcialmente llena y bajo back-pressure.
+- [x] Comprobar el mensaje cuando no hay recuperación activa y después de completar la recuperación.
 
 **Límite de 0.23.0:** la nueva interfaz solo expone métricas de la sesión en memoria; no cambia el formato de journal, el payload, el ritmo de recuperación ni la persistencia. No restaura NBT en chunks activos ni integra POI/entidades. La fase requiere pruebas manuales antes de cerrarse.
+
+### Fase 4 — Commit asíncrono de snapshots (0.24.0)
+
+- [x] Mantener la serialización NBT del chunk vivo en el hilo del servidor, donde Minecraft permite acceder al estado del mundo.
+- [x] Mover la escritura del journal, escritura atómica del payload y lectura/verificación posterior a un trabajador de disco dedicado.
+- [x] Limitar el servicio a un commit en vuelo para evitar una cola no acotada de payloads grandes.
+- [x] Aplicar el registro al manifiesto y guardar PersistentState únicamente desde el hilo principal, después de recibir confirmación de disco.
+- [x] Retener el journal durante fallos y cancelaciones para que la recuperación al siguiente arranque pueda reconciliar transacciones incompletas.
+- [x] Añadir pruebas unitarias de commit completo, rechazo de payload inconsistente y reemplazo coherente de snapshot.
+- [ ] Verificar dentro del juego que `/ncs storage snapshot` responde inmediatamente con el commit en cola y notifica al jugador al finalizar.
+- [ ] Verificar que el servidor sigue atendiendo jugadores mientras se fuerza carga de disco durante un snapshot.
+- [ ] Interrumpir el servidor durante el commit y comprobar el comportamiento del journal/payload en el siguiente arranque.
+- [ ] Medir TPS y memoria con snapshots de distinto tamaño y confirmar que solo existe un commit simultáneo.
+
+**Límite de 0.24.0:** la serialización NBT del chunk sigue siendo una operación del hilo del servidor; el acceso al mundo y al manifiesto permanece fuera del trabajador. Solo la parte de filesystem se ejecuta asíncronamente. La captura automática en unload, restauración NBT a chunks activos, sustitución de archivos region vanilla, POI y datos de entidades siguen pendientes.

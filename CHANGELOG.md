@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.24.0] - 2026-12-21
+
+### Added
+- Added a dedicated single-thread snapshot commit worker for the filesystem transaction.
+- `/ncs storage snapshot` now serializes the loaded chunk on the server thread, then queues write-ahead journal creation, atomic payload storage and disk read-back verification off-thread.
+- Manifest registration and PersistentState saving occur on the server thread only after the worker confirms the persisted payload.
+- A single in-flight commit is enforced; repeated requests are rejected while one is pending.
+- Pending writes are cancelled during server shutdown, while retained journal records allow startup recovery to reconcile interrupted writes.
+- Added unit tests for successful commits, mismatched payload rejection and consistent replacement of existing snapshots.
+
+### Notes
+- Chunk serialization still runs on the server thread because it accesses live Minecraft world state. The worker handles only detached byte arrays and filesystem I/O.
+- Manual in-game latency, interruption and TPS checks remain required.
+
+
 ## [0.23.0] - 2026-12-21
 
 ### Added

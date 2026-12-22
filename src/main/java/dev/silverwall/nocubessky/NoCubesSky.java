@@ -17,6 +17,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkAddress;
 import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
 import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
@@ -48,20 +49,35 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class NoCubesSky implements ModInitializer {
     public static final String MOD_ID = "no-cubes-sky";
     public static final Logger LOGGER = LoggerFactory.getLogger("No Cube's Sky");
 
     private static PlanetChunkSnapshotRecovery.RecoverySession startupSnapshotRecovery;
+    private static ExecutorService snapshotCommitExecutor;
+    private static PendingSnapshotCommit pendingSnapshotCommit;
 
     @Override
     public void onInitialize() {
         PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
-        ServerTickEvents.END_SERVER_TICK.register(server -> processStartupSnapshotRecovery());
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            processPendingSnapshotCommit();
+            processStartupSnapshotRecovery();
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            snapshotCommitExecutor = Executors.newSingleThreadExecutor(task -> {
+                Thread worker = new Thread(task, "NoCubesSky-Snapshot-Commit-IO");
+                worker.setDaemon(true);
+                return worker;
+            });
             try {
                 startupSnapshotRecovery = PlanetChunkSnapshotRecovery.begin(server.getOverworld());
                 PlanetChunkSnapshotRecovery.RecoveryProgress progress =
@@ -84,7 +100,10 @@ public final class NoCubesSky implements ModInitializer {
                 );
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> cancelStartupSnapshotRecovery());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            cancelPendingSnapshotCommit();
+            cancelStartupSnapshotRecovery();
+        });
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
@@ -118,6 +137,77 @@ public final class NoCubesSky implements ModInitializer {
                         + " | apply-limit-per-tick=" + PlanetChunkSnapshotRecovery.MAX_EVENTS_APPLIED_PER_TICK
         ), false);
         return 1;
+    }
+
+    private static void processPendingSnapshotCommit() {
+        PendingSnapshotCommit pending = pendingSnapshotCommit;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotCommit = null;
+        try {
+            PlanetChunkPayloadStore.Receipt receipt = pending.future().get();
+            PlanetChunkManifestSavedData manifest =
+                    PlanetChunkManifestSavedData.get(pending.world(), pending.universe());
+            boolean newlyRegistered = manifest.register(
+                    pending.address().planetId(), pending.address().chunkX(), pending.address().chunkZ());
+            pending.world().getServer().getOverworld().getPersistentStateManager().save();
+
+            String message = "Chunk snapshot committed | planet=" + pending.planetName()
+                    + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                    + " | payload=" + receipt.payloadBytes() + " bytes"
+                    + " | sha256=" + receipt.sha256()
+                    + " | manifest=" + (newlyRegistered ? "registered-and-saved" : "already-registered")
+                    + " | journal=retained-for-recovery"
+                    + " | file=" + receipt.file();
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Snapshot commit result collection was interrupted; retained journal will be recovered later.",
+                    interrupted);
+            notifySnapshotCommitFailure(pending, "Commit result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException
+                    ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.error("Asynchronous snapshot commit failed; the journal is retained when it was written.",
+                    cause == null ? failure : cause);
+            notifySnapshotCommitFailure(pending, reason == null ? "Unknown disk error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Snapshot payload committed, but manifest reconciliation failed. "
+                    + "Startup journal recovery will retry it.", failure);
+            notifySnapshotCommitFailure(pending,
+                    "Payload committed, but manifest save failed; startup recovery will retry it.");
+        }
+    }
+
+    private static void notifySnapshotCommitFailure(PendingSnapshotCommit pending, String reason) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Chunk snapshot commit failed. Its journal was retained when written; "
+                + "startup recovery can retry it. Cause: " + reason;
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        }
+    }
+
+    private static void cancelPendingSnapshotCommit() {
+        PendingSnapshotCommit pending = pendingSnapshotCommit;
+        pendingSnapshotCommit = null;
+        if (pending != null) {
+            pending.future().cancel(true);
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        snapshotCommitExecutor = null;
+        if (executor != null) {
+            executor.shutdownNow();
+        }
     }
 
     private static void processStartupSnapshotRecovery() {
@@ -678,62 +768,55 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (pendingSnapshotCommit != null) {
+            source.sendError(Text.literal(
+                    "A chunk snapshot disk commit is already in progress. Wait for it to finish before starting another."
+            ));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot disk worker is not available yet. Try again after server startup."));
+            return 0;
+        }
 
         ServerWorld world = player.getServerWorld();
         Universe universe = UniverseSavedData.get(world).universe();
         PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
         try {
+            // Minecraft chunk serialization stays on the server thread; only filesystem I/O is offloaded.
             byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(
                     world, address.chunkX(), address.chunkZ()
             );
             long capturedAtMillis = System.currentTimeMillis();
             String payloadSha256 = PlanetChunkSnapshotJournal.sha256Hex(compressedNbt);
-            PlanetChunkSnapshotJournal journal = getPlanetChunkSnapshotJournal(world, universe.id());
-
-            // Persist the intent first so a later recovery can reconcile the manifest after interruption.
-            journal.writeIntent(new PlanetChunkSnapshotJournal.SnapshotRecord(
+            PlanetChunkSnapshotJournal.SnapshotRecord record = new PlanetChunkSnapshotJournal.SnapshotRecord(
                     address,
                     address.chunkX(),
                     address.chunkZ(),
                     capturedAtMillis,
                     compressedNbt.length,
                     payloadSha256
-            ));
-
-            PlanetChunkPayloadStore store = getPlanetChunkPayloadStore(world, universe.id());
-            PlanetChunkPayloadStore.Receipt receipt = store.save(
-                    address,
-                    address.chunkX(),
-                    address.chunkZ(),
-                    capturedAtMillis,
-                    compressedNbt
             );
-            PlanetChunkPayloadStore.StoredPayload persisted = store.load(address);
-            if (!receipt.sha256().equals(payloadSha256)
-                    || !persisted.sha256().equals(payloadSha256)
-                    || persisted.capturedAtMillis() != capturedAtMillis
-                    || persisted.compressedNbt().length != compressedNbt.length) {
-                throw new IOException("Saved chunk payload does not match its write-ahead journal record.");
-            }
-
-            PlanetChunkManifestSavedData manifest = PlanetChunkManifestSavedData.get(world, universe);
-            boolean newlyRegistered = manifest.register(address.planetId(), address.chunkX(), address.chunkZ());
-            world.getServer().getOverworld().getPersistentStateManager().save();
-
+            var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                    .resolve("no-cubes-sky").resolve("planet-chunks");
+            Future<PlanetChunkPayloadStore.Receipt> future = executor.submit(
+                    () -> PlanetChunkSnapshotCommitter.commit(archiveRoot, universe.id(), record, compressedNbt)
+            );
+            pendingSnapshotCommit = new PendingSnapshotCommit(
+                    future, world, universe, address, universe.primaryPlanet().name(), player.getUuid()
+            );
             source.sendFeedback(() -> Text.literal(
-                    "Chunk snapshot committed | planet=" + universe.primaryPlanet().name()
+                    "Chunk snapshot captured | planet=" + universe.primaryPlanet().name()
                             + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
-                            + " | payload=" + receipt.payloadBytes() + " bytes"
-                            + " | sha256=" + receipt.sha256()
-                            + " | manifest=" + (newlyRegistered ? "registered-and-saved" : "already-registered")
-                            + " | journal=retained-for-recovery"
-                            + " | file=" + receipt.file()
+                            + " | payload=" + compressedNbt.length + " bytes"
+                            + " | disk-commit=queued-asynchronously"
+                            + " | manifest=awaiting-server-thread-commit"
             ), false);
             return 1;
         } catch (IOException | RuntimeException failure) {
             source.sendError(Text.literal(
-                    "Chunk snapshot transaction interrupted. Its journal was retained when written; "
-                            + "run /ncs storage recover after checking the archive. Cause: "
+                    "Chunk snapshot could not be captured or queued. No manifest change was made. Cause: "
                             + failure.getMessage()
             ));
             return 0;
@@ -914,4 +997,14 @@ public final class NoCubesSky implements ModInitializer {
         }
         return 1;
     }
+    private record PendingSnapshotCommit(
+            Future<PlanetChunkPayloadStore.Receipt> future,
+            ServerWorld world,
+            Universe universe,
+            PlanetChunkAddress address,
+            String planetName,
+            UUID playerId
+    ) {
+    }
+
 }
