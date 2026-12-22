@@ -1128,72 +1128,76 @@ public final class NoCubesSky implements ModInitializer {
     }
 
     private static void captureRegisteredPlanetChunkOnUnload(ServerWorld world, WorldChunk chunk) {
-        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
-            return;
-        }
-        if (hasPendingNonAutomaticSnapshotDiskOperation()) {
-            return;
-        }
-
-        ExecutorService executor = snapshotCommitExecutor;
-        if (executor == null || executor.isShutdown()) {
-            return;
-        }
-
-        Universe universe = UniverseSavedData.get(world).universe();
-        var planet = universe.primaryPlanet();
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
-        PlanetChunkManifestSavedData manifestData = PlanetChunkManifestSavedData.get(world, universe);
-        if (!manifestData.manifest().contains(planet.id(), chunkX, chunkZ)) {
-            return;
-        }
-
-        PlanetChunkAddress address = new PlanetChunkAddress(universe.id(), planet.id(), chunkX, chunkZ);
-        PlanetChunkSnapshotQueue.ReservationResult reservation = AUTOMATIC_SNAPSHOT_QUEUE.tryReserve(address);
-        if (reservation == PlanetChunkSnapshotQueue.ReservationResult.ALREADY_PENDING) {
-            LOGGER.debug("Skipping duplicate automatic chunk snapshot for {}.", address);
-            return;
-        }
-        if (reservation == PlanetChunkSnapshotQueue.ReservationResult.CAPACITY_REACHED) {
-            LOGGER.warn(
-                    "Automatic snapshot queue is full ({}/{}); skipping archive capture for {}. "
-                            + "Vanilla chunk saving remains enabled.",
-                    AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity(), address
-            );
-            return;
-        }
-
         try {
-            // Fabric guarantees the unloading chunk is still present during this callback.
-            // Minecraft NBT serialization stays on this thread; only durable filesystem work is queued.
-            byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(world, chunk);
-            long capturedAtMillis = System.currentTimeMillis();
-            PlanetChunkSnapshotJournal.SnapshotRecord record = new PlanetChunkSnapshotJournal.SnapshotRecord(
-                    address,
-                    chunkX,
-                    chunkZ,
-                    capturedAtMillis,
-                    compressedNbt.length,
-                    PlanetChunkSnapshotJournal.sha256Hex(compressedNbt)
-            );
-            var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
-                    .resolve("no-cubes-sky").resolve("planet-chunks");
-            Future<PlanetChunkPayloadStore.Receipt> future = executor.submit(
-                    () -> PlanetChunkSnapshotCommitter.commit(archiveRoot, universe.id(), record, compressedNbt)
-            );
-            pendingAutomaticSnapshots.addLast(
-                    new PendingAutomaticSnapshot(future, world, address, planet.name())
-            );
-            LOGGER.debug(
-                    "Automatic chunk snapshot captured | planet={} | chunk=({}, {}) | payload={} bytes | pending={}/{}",
-                    planet.name(), chunkX, chunkZ, compressedNbt.length,
-                    AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity()
-            );
-        } catch (IOException | RuntimeException failure) {
-            AUTOMATIC_SNAPSHOT_QUEUE.release(address);
-            LOGGER.warn("Unable to queue automatic chunk snapshot for {}. Vanilla chunk saving remains enabled.",
-                    address, failure);
+            if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+                return;
+            }
+            if (hasPendingNonAutomaticSnapshotDiskOperation()) {
+                return;
+            }
+
+            ExecutorService executor = snapshotCommitExecutor;
+            if (executor == null || executor.isShutdown()) {
+                return;
+            }
+
+            Universe universe = UniverseSavedData.get(world).universe();
+            var planet = universe.primaryPlanet();
+            int chunkX = chunk.getPos().x;
+            int chunkZ = chunk.getPos().z;
+            PlanetChunkManifestSavedData manifestData = PlanetChunkManifestSavedData.get(world, universe);
+            if (!manifestData.manifest().contains(planet.id(), chunkX, chunkZ)) {
+                return;
+            }
+
+            PlanetChunkAddress address = new PlanetChunkAddress(universe.id(), planet.id(), chunkX, chunkZ);
+            PlanetChunkSnapshotQueue.ReservationResult reservation = AUTOMATIC_SNAPSHOT_QUEUE.tryReserve(address);
+            if (reservation == PlanetChunkSnapshotQueue.ReservationResult.ALREADY_PENDING) {
+                LOGGER.debug("Skipping duplicate automatic chunk snapshot for {}.", address);
+                return;
+            }
+            if (reservation == PlanetChunkSnapshotQueue.ReservationResult.CAPACITY_REACHED) {
+                LOGGER.warn(
+                        "Automatic snapshot queue is full ({}/{}); skipping archive capture for {}. "
+                                + "Vanilla chunk saving remains enabled.",
+                        AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity(), address
+                );
+                return;
+            }
+
+            try {
+                // Fabric guarantees the unloading chunk is still present during this callback.
+                // Minecraft NBT serialization stays on this thread; only durable filesystem work is queued.
+                byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(world, chunk);
+                long capturedAtMillis = System.currentTimeMillis();
+                PlanetChunkSnapshotJournal.SnapshotRecord record = new PlanetChunkSnapshotJournal.SnapshotRecord(
+                        address,
+                        chunkX,
+                        chunkZ,
+                        capturedAtMillis,
+                        compressedNbt.length,
+                        PlanetChunkSnapshotJournal.sha256Hex(compressedNbt)
+                );
+                var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                        .resolve("no-cubes-sky").resolve("planet-chunks");
+                Future<PlanetChunkPayloadStore.Receipt> future = executor.submit(
+                        () -> PlanetChunkSnapshotCommitter.commit(archiveRoot, universe.id(), record, compressedNbt)
+                );
+                pendingAutomaticSnapshots.addLast(
+                        new PendingAutomaticSnapshot(future, address, planet.name())
+                );
+                LOGGER.debug(
+                        "Automatic chunk snapshot captured | planet={} | chunk=({}, {}) | payload={} bytes | pending={}/{}",
+                        planet.name(), chunkX, chunkZ, compressedNbt.length,
+                        AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity()
+                );
+            } catch (IOException | RuntimeException failure) {
+                AUTOMATIC_SNAPSHOT_QUEUE.release(address);
+                LOGGER.warn("Unable to queue automatic chunk snapshot for {}. Vanilla chunk saving remains enabled.",
+                        address, failure);
+            }
+        } catch (RuntimeException failure) {
+            LOGGER.error("Automatic snapshot unload callback failed. Vanilla chunk saving remains enabled.", failure);
         }
     }
 
@@ -1702,7 +1706,6 @@ public final class NoCubesSky implements ModInitializer {
     }
     private record PendingAutomaticSnapshot(
             Future<PlanetChunkPayloadStore.Receipt> future,
-            ServerWorld world,
             PlanetChunkAddress address,
             String planetName
     ) {
