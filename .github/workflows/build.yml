@@ -115,6 +115,9 @@ jobs:
           grep -Fq 'PlanetChunkSnapshotRecovery.begin' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("recover")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("recovery")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'private static int showStartupSnapshotRecovery' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'progress.bufferedEvents()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           jar tf "$jar_file" | grep -Fq 'data/no-cubes-sky/worldgen/world_preset/square_planet.json'
           jar tf "$jar_file" | grep -Fq 'data/minecraft/tags/worldgen/world_preset/normal.json'
           unzip -p "$jar_file" fabric.mod.json | grep -Fq "\"version\": \"${MOD_VERSION}\""

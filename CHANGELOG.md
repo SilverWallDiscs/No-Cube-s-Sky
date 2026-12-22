@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.23.0] - 2026-12-21
+
+### Added
+- Added `/ncs storage recovery` to inspect live automatic snapshot-recovery progress from an in-game player or server console.
+- The status output reports discovered, processed, reconciled, already-consistent and rejected records, worker activity, bounded queue occupancy/capacity, and the per-tick application limit.
+- The status command is read-only and does not access or mutate world storage.
+
+### Notes
+- Recovery status is available only while the startup recovery session remains active. Once complete, the command reports that no recovery is currently running.
+- Manual in-game stress, restart and TPS measurements remain required before closing the recovery phase.
+
 All notable changes to No Cube's Sky are documented here.
 
 ## [0.22.0] - 2026-12-21

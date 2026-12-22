@@ -95,6 +95,31 @@ public final class NoCubesSky implements ModInitializer {
     }
 
 
+    private static int showStartupSnapshotRecovery(ServerCommandSource source) {
+        PlanetChunkSnapshotRecovery.RecoverySession session = startupSnapshotRecovery;
+        if (session == null) {
+            source.sendFeedback(() -> Text.literal(
+                    "Automatic snapshot recovery is not currently running. "
+                            + "It may have completed, found no journals, or not been initialized."
+            ), false);
+            return 1;
+        }
+        PlanetChunkSnapshotRecovery.RecoveryProgress progress = session.progress();
+        String status = progress.complete() ? "complete" : "running";
+        source.sendFeedback(() -> Text.literal(
+                "Snapshot recovery | status=" + status
+                        + " | discovered=" + progress.discoveredRecords()
+                        + " | processed=" + progress.processedRecords()
+                        + " | reconciled=" + progress.reconciledRecords()
+                        + " | already-consistent=" + progress.alreadyConsistentRecords()
+                        + " | rejected=" + progress.rejectedRecords()
+                        + " | worker-in-flight=" + progress.workerInFlight()
+                        + " | queue=" + progress.bufferedEvents() + "/" + progress.bufferCapacity()
+                        + " | apply-limit-per-tick=" + PlanetChunkSnapshotRecovery.MAX_EVENTS_APPLIED_PER_TICK
+        ), false);
+        return 1;
+    }
+
     private static void processStartupSnapshotRecovery() {
         PlanetChunkSnapshotRecovery.RecoverySession session = startupSnapshotRecovery;
         if (session == null) {
@@ -182,6 +207,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> verifyCurrentPlanetChunkSnapshot(context.getSource())))
                         .then(CommandManager.literal("recover")
                                 .executes(context -> recoverCurrentPlanetChunkSnapshot(context.getSource())))
+                        .then(CommandManager.literal("recovery")
+                                .executes(context -> showStartupSnapshotRecovery(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")

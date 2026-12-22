@@ -1047,3 +1047,16 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 **Límite de 0.22.0:** la memoria de resultados intermedios queda acotada por la cola de 32 eventos; el listado del sistema de archivos sigue dependiendo del iterador de directorio del proveedor. El trabajador realiza el escaneo y validación de payloads; el servidor aplica hasta ocho resultados por tick y guarda el manifiesto al finalizar. No se restaura NBT en chunks activos, no se sustituyen archivos region vanilla y no se incluyen POI ni entidades. La fase permanece abierta hasta pruebas manuales y mediciones.
 
 
+
+### Fase 4 — Observabilidad de recuperación en ejecución (0.23.0)
+
+- [x] Añadir `/ncs storage recovery` para consultar el estado de la recuperación automática en curso.
+- [x] Mostrar contadores de registros descubiertos, procesados, reconciliados, consistentes y rechazados.
+- [x] Mostrar actividad del trabajador, ocupación/capacidad de la cola y límite de aplicación por tick.
+- [x] Mantener el comando estrictamente de solo lectura, sin acceso a archivos ni mutaciones del manifiesto.
+- [x] Permitir la consulta desde jugador y consola del servidor.
+- [ ] Verificar en un servidor dedicado que el comando refleja cambios de progreso mientras se recuperan muchos snapshots.
+- [ ] Confirmar que la consulta funciona con cola vacía, parcialmente llena y bajo back-pressure.
+- [ ] Comprobar el mensaje cuando no hay recuperación activa y después de completar la recuperación.
+
+**Límite de 0.23.0:** la nueva interfaz solo expone métricas de la sesión en memoria; no cambia el formato de journal, el payload, el ritmo de recuperación ni la persistencia. No restaura NBT en chunks activos ni integra POI/entidades. La fase requiere pruebas manuales antes de cerrarse.
