@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -987,3 +987,18 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Confirmar en servidor dedicado que un journal corrupto no impide el arranque ni la recuperación de otros chunks.
 
 **Límite de 0.18.0:** la recuperación automática se ejecuta al iniciar el servidor y solo repara el manifiesto cuando el snapshot externo coincide exactamente con su journal. No restaura el NBT al chunk activo, no modifica archivos region vanilla y no incluye POI ni entidades almacenadas por separado. La fase permanece abierta hasta completar las pruebas manuales.
+
+### Fase 4 — Recuperación incremental por lotes (0.19.0)
+
+- [x] Convertir la recuperación automática en una sesión que conserva su cursor y contadores entre ticks.
+- [x] Ejecutar la verificación de payloads desde ServerTickEvents.END_SERVER_TICK, procesando como máximo un snapshot por tick.
+- [x] Mantener la validación de identidad, coordenadas, timestamp, tamaño y SHA-256 antes de registrar cada chunk.
+- [x] Conservar el guardado único del manifiesto al completar todos los registros verificados.
+- [x] Añadir progreso de recuperación con contadores de descubiertos, procesados, reconciliados, consistentes y rechazados.
+- [x] Añadir un cursor de lotes inmutable y determinista, con validación de tamaño y sin saltos ni duplicados.
+- [x] Añadir pruebas unitarias de límites por lote, orden, entradas vacías, tamaños inválidos e inmutabilidad.
+- [ ] Comprobar en un mundo con varios snapshots que la recuperación avanza a lo largo de varios ticks y termina correctamente.
+- [ ] Verificar que cerrar el servidor antes de completar el proceso permite repetir la recuperación en el siguiente arranque.
+- [ ] Medir el impacto de la recuperación sobre TPS con un conjunto grande de snapshots.
+
+**Límite de 0.19.0:** la enumeración de nombres de journals sigue ocurriendo al iniciar, pero la carga y verificación de payloads se distribuye a razón de un registro por tick. La operación solo repara el manifiesto; no restaura NBT en chunks activos, no reemplaza archivos region vanilla y no incluye POI ni datos de entidades. La fase permanece abierta hasta completar pruebas manuales y de rendimiento.

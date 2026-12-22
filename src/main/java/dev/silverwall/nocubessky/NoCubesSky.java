@@ -53,29 +53,32 @@ public final class NoCubesSky implements ModInitializer {
     public static final String MOD_ID = "no-cubes-sky";
     public static final Logger LOGGER = LoggerFactory.getLogger("No Cube's Sky");
 
+    private static PlanetChunkSnapshotRecovery.RecoverySession startupSnapshotRecovery;
+
     @Override
     public void onInitialize() {
         PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
+        ServerTickEvents.END_SERVER_TICK.register(server -> processStartupSnapshotRecovery());
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             try {
-                PlanetChunkSnapshotRecovery.RecoveryReport report =
-                        PlanetChunkSnapshotRecovery.recoverAll(server.getOverworld());
-                if (report.discoveredRecords() > 0 || report.rejectedRecords() > 0) {
+                startupSnapshotRecovery = PlanetChunkSnapshotRecovery.begin(server.getOverworld());
+                PlanetChunkSnapshotRecovery.RecoveryProgress progress =
+                        startupSnapshotRecovery.progress();
+                if (progress.complete()) {
+                    logSnapshotRecoveryFinished(progress);
+                } else {
                     LOGGER.info(
-                            "Automatic chunk snapshot recovery finished | discovered={} | reconciled={} "
-                                    + "| already-consistent={} | rejected={} | manifest-saved={}",
-                            report.discoveredRecords(),
-                            report.reconciledRecords(),
-                            report.alreadyConsistentRecords(),
-                            report.rejectedRecords(),
-                            report.manifestSaved()
+                            "Queued incremental chunk snapshot recovery | discovered={} | records-per-tick={}",
+                            progress.discoveredRecords(),
+                            PlanetChunkSnapshotRecovery.RECORDS_PER_SERVER_TICK
                     );
                 }
             } catch (IOException | RuntimeException failure) {
+                startupSnapshotRecovery = null;
                 LOGGER.error(
-                        "Automatic chunk snapshot recovery could not complete. The server will continue "
+                        "Automatic chunk snapshot recovery could not be initialized. The server will continue "
                                 + "and retained journal records can be checked manually.",
                         failure
                 );
@@ -88,6 +91,48 @@ public final class NoCubesSky implements ModInitializer {
             registerCommands(dispatcher);
             PlanetTestCommands.register(dispatcher);
         });
+    }
+
+
+    private static void processStartupSnapshotRecovery() {
+        PlanetChunkSnapshotRecovery.RecoverySession session = startupSnapshotRecovery;
+        if (session == null) {
+            return;
+        }
+        try {
+            PlanetChunkSnapshotRecovery.RecoveryProgress progress = session.processBatch(
+                    PlanetChunkSnapshotRecovery.RECORDS_PER_SERVER_TICK
+            );
+            if (progress.complete()) {
+                logSnapshotRecoveryFinished(progress);
+                startupSnapshotRecovery = null;
+            }
+        } catch (RuntimeException failure) {
+            startupSnapshotRecovery = null;
+            LOGGER.error(
+                    "Incremental snapshot recovery stopped. Unprocessed journal records will be retried "
+                            + "on the next server start.",
+                    failure
+            );
+        }
+    }
+
+    private static void logSnapshotRecoveryFinished(
+            PlanetChunkSnapshotRecovery.RecoveryProgress progress
+    ) {
+        if (progress.discoveredRecords() == 0 && progress.rejectedRecords() == 0) {
+            return;
+        }
+        LOGGER.info(
+                "Automatic chunk snapshot recovery finished | discovered={} | processed={} | reconciled={} "
+                        + "| already-consistent={} | rejected={} | manifest-saved={}",
+                progress.discoveredRecords(),
+                progress.processedRecords(),
+                progress.reconciledRecords(),
+                progress.alreadyConsistentRecords(),
+                progress.rejectedRecords(),
+                progress.manifestSaved()
+        );
     }
 
     private static String getVersion() {

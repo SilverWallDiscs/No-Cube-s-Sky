@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.19.0] - 2026-12-21
+
+### Added
+- Changed startup snapshot recovery to a server-tick-driven session that verifies at most one archived payload per tick.
+- Added a bounded, immutable-input recovery batch cursor with deterministic ordering, no skipped or repeated entries, and explicit batch-size validation.
+- Added incremental recovery progress counters and a final summary that reports processed, reconciled, already-consistent and rejected journals.
+- Kept journal discovery at server start but moved payload loading, checksum comparison and manifest registration across server ticks.
+- Added unit tests for batch bounds, ordering, empty input, invalid batch sizes, and immutable batch contents.
+- Extended packaged-JAR CI checks for incremental recovery and the server tick integration.
+
+### Notes
+- The journal tree is still enumerated once after server start; payload verification and manifest reconciliation are now incremental. The archive remains an external verified snapshot and is not restored into active chunks or vanilla region files.
+
+
 ## [0.18.0] - 2026-12-21
 
 ### Added
