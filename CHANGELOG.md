@@ -2,6 +2,21 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.22.0] - 2026-12-21
+
+### Added
+- Added a streaming journal scan API that emits one validated record or scan issue at a time instead of retaining the complete recovery set.
+- Kept the existing sorted scan result API as a compatibility collector for current callers and unit tests.
+- Combined journal scanning and payload verification in the same sequential disk worker.
+- Added a bounded 32-event outcome queue; the worker applies back-pressure when the server tick thread is behind.
+- Limited server-thread manifest application to eight completed outcomes per tick, with one final PersistentStateManager save.
+- Added queue/progress diagnostics and CI guards for streaming, bounded buffering and per-tick application.
+- Added tests for streamed record/issue counts, corrupted journal isolation and interruption propagation.
+
+### Notes
+- Recovery memory for pending outcomes is independent of the total number of journals, excluding filesystem-provider directory iteration buffers. Manual in-game load, shutdown and TPS tests remain pending.
+- Snapshots are still metadata-verified only; no live chunk NBT restoration or vanilla region replacement is performed.
+
 ## [0.21.0] - 2026-12-21
 
 ### Added

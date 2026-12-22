@@ -169,6 +169,49 @@ class PlanetChunkSnapshotJournalTest {
     }
 
     @Test
+    void streamingScanEmitsValidRecordsAndCorruptIssuesIndividually() throws IOException, InterruptedException {
+        PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress validA = new PlanetChunkAddress(UNIVERSE, PLANET, -1, 4);
+        PlanetChunkAddress validB = new PlanetChunkAddress(UNIVERSE, OTHER_PLANET, 2, 3);
+        PlanetChunkAddress corrupt = new PlanetChunkAddress(UNIVERSE, PLANET, 9, 9);
+        journal.writeIntent(recordFor(validA, new byte[]{1}));
+        journal.writeIntent(recordFor(validB, new byte[]{2}));
+        journal.writeIntent(recordFor(corrupt, new byte[]{3}));
+        Path corruptFile = journal.filePathFor(corrupt);
+        byte[] corrupted = Files.readAllBytes(corruptFile);
+        corrupted[corrupted.length - 1] ^= 0x21;
+        Files.write(corruptFile, corrupted);
+        java.util.List<PlanetChunkSnapshotJournal.SnapshotRecord> records = new java.util.ArrayList<>();
+        java.util.List<PlanetChunkSnapshotJournal.ScanIssue> issues = new java.util.ArrayList<>();
+        PlanetChunkSnapshotJournal.ScanSummary summary = journal.scanStreaming(
+                new PlanetChunkSnapshotJournal.ScanListener() {
+                    @Override
+                    public void onRecord(PlanetChunkSnapshotJournal.SnapshotRecord record) {
+                        records.add(record);
+                    }
+                    @Override
+                    public void onIssue(PlanetChunkSnapshotJournal.ScanIssue issue) {
+                        issues.add(issue);
+                    }
+                });
+        assertEquals(2, summary.recordCount());
+        assertEquals(1, summary.issueCount());
+        assertEquals(2, records.size());
+        assertEquals(1, issues.size());
+        assertTrue(issues.get(0).reason().contains("checksum"));
+    }
+
+    @Test
+    void streamingScanPropagatesConsumerInterruption() throws IOException {
+        PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress address = new PlanetChunkAddress(UNIVERSE, PLANET, 0, 0);
+        journal.writeIntent(recordFor(address, new byte[]{1}));
+        assertThrows(InterruptedException.class, () -> journal.scanStreaming(record -> {
+            throw new InterruptedException("consumer stopped");
+        }));
+    }
+
+    @Test
     void scanOfMissingJournalDirectoryIsEmpty() throws IOException {
         PlanetChunkSnapshotJournal journal =
                 new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);

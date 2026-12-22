@@ -179,27 +179,55 @@ public final class PlanetChunkSnapshotJournal {
     }
 
     /**
-     * Enumerates every valid transaction record below this universe's journal root.
-     * Malformed files are reported individually so one damaged record cannot hide
-     * otherwise recoverable chunks.
+     * Compatibility collector for callers that need an immutable scan result.
+     * Startup recovery uses scanStreaming to avoid materializing the complete journal tree.
      */
     public ScanResult scan() throws IOException {
+        List<SnapshotRecord> records = new ArrayList<>();
+        List<ScanIssue> issues = new ArrayList<>();
+        try {
+            scanStreaming(new ScanListener() {
+                @Override
+                public void onRecord(SnapshotRecord record) {
+                    records.add(record);
+                }
+
+                @Override
+                public void onIssue(ScanIssue issue) {
+                    issues.add(issue);
+                }
+            });
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Snapshot journal scan was interrupted.", interrupted);
+        }
+        records.sort(Comparator
+                .comparing((SnapshotRecord record) -> record.address().planetId().toString())
+                .thenComparingInt(record -> record.address().chunkX())
+                .thenComparingInt(record -> record.address().chunkZ()));
+        return new ScanResult(records, issues);
+    }
+
+    /**
+     * Streams validated records and scan issues without retaining a collection.
+     * The listener can block the scanning worker to apply back-pressure.
+     */
+    public ScanSummary scanStreaming(ScanListener listener) throws IOException, InterruptedException {
+        Objects.requireNonNull(listener, "listener");
         Path journalDirectory = rootDirectory.resolve(".snapshot-journal");
         if (!Files.exists(journalDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            return new ScanResult(List.of(), List.of());
+            return new ScanSummary(0, 0);
         }
         if (!Files.isDirectory(journalDirectory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Snapshot journal root is not a directory.");
         }
-
-        List<SnapshotRecord> records = new ArrayList<>();
-        List<ScanIssue> issues = new ArrayList<>();
+        int recordCount = 0;
+        int issueCount = 0;
         try (DirectoryStream<Path> planetDirectories = Files.newDirectoryStream(journalDirectory)) {
             for (Path planetDirectory : planetDirectories) {
                 if (!Files.isDirectory(planetDirectory, LinkOption.NOFOLLOW_LINKS)) {
                     continue;
                 }
-
                 UUID planetId;
                 String planetDirectoryName = planetDirectory.getFileName().toString();
                 try {
@@ -208,10 +236,11 @@ public final class PlanetChunkSnapshotJournal {
                         throw new IllegalArgumentException("Planet directory UUID is not canonical.");
                     }
                 } catch (IllegalArgumentException invalidDirectory) {
-                    issues.add(new ScanIssue(planetDirectory.toString(), invalidDirectory.getMessage()));
+                    listener.onIssue(new ScanIssue(planetDirectory.toString(),
+                            String.valueOf(invalidDirectory.getMessage())));
+                    issueCount++;
                     continue;
                 }
-
                 try (DirectoryStream<Path> journalFiles = Files.newDirectoryStream(planetDirectory)) {
                     for (Path journalFile : journalFiles) {
                         if (!Files.isRegularFile(journalFile, LinkOption.NOFOLLOW_LINKS)) {
@@ -221,14 +250,13 @@ public final class PlanetChunkSnapshotJournal {
                         if (!fileName.endsWith(".txn")) {
                             continue;
                         }
-
                         try {
                             String coordinates = fileName.substring(0, fileName.length() - 4);
                             int separator = coordinates.indexOf('_');
-                            if (separator <= 0
-                                    || separator != coordinates.lastIndexOf('_')
+                            if (separator <= 0 || separator != coordinates.lastIndexOf('_')
                                     || separator == coordinates.length() - 1) {
-                                throw new IllegalArgumentException("Journal filename must be <chunkX>_<chunkZ>.txn.");
+                                throw new IllegalArgumentException(
+                                        "Journal filename must be <chunkX>_<chunkZ>.txn.");
                             }
                             String chunkXText = coordinates.substring(0, separator);
                             String chunkZText = coordinates.substring(separator + 1);
@@ -236,44 +264,51 @@ public final class PlanetChunkSnapshotJournal {
                             int chunkZ = Integer.parseInt(chunkZText);
                             if (!Integer.toString(chunkX).equals(chunkXText)
                                     || !Integer.toString(chunkZ).equals(chunkZText)) {
-                                throw new IllegalArgumentException("Journal chunk coordinates are not canonical integers.");
+                                throw new IllegalArgumentException(
+                                        "Journal chunk coordinates are not canonical integers.");
                             }
-
                             PlanetChunkAddress address = new PlanetChunkAddress(
-                                    universeId, planetId, chunkX, chunkZ
-                            );
+                                    universeId, planetId, chunkX, chunkZ);
                             Optional<SnapshotRecord> record = read(address);
                             if (record.isPresent()) {
-                                records.add(record.orElseThrow());
+                                listener.onRecord(record.orElseThrow());
+                                recordCount++;
                             } else {
-                                issues.add(new ScanIssue(
-                                        journalFile.toString(),
-                                        "Journal file disappeared before it could be read."
-                                ));
+                                listener.onIssue(new ScanIssue(journalFile.toString(),
+                                        "Journal file disappeared before it could be read."));
+                                issueCount++;
                             }
                         } catch (IOException | IllegalArgumentException invalidRecord) {
-                            issues.add(new ScanIssue(
-                                    journalFile.toString(),
-                                    String.valueOf(invalidRecord.getMessage())
-                            ));
+                            listener.onIssue(new ScanIssue(journalFile.toString(),
+                                    String.valueOf(invalidRecord.getMessage())));
+                            issueCount++;
                         }
                     }
                 } catch (IOException directoryFailure) {
-                    issues.add(new ScanIssue(
-                            planetDirectory.toString(),
-                            "Unable to enumerate planet journal directory: " + directoryFailure.getMessage()
-                    ));
+                    listener.onIssue(new ScanIssue(planetDirectory.toString(),
+                            "Unable to enumerate planet journal directory: " + directoryFailure.getMessage()));
+                    issueCount++;
                 }
             }
         } catch (IOException scanFailure) {
             throw new IOException("Unable to enumerate snapshot journal root.", scanFailure);
         }
+        return new ScanSummary(recordCount, issueCount);
+    }
 
-        records.sort(Comparator
-                .comparing((SnapshotRecord record) -> record.address().planetId().toString())
-                .thenComparingInt(record -> record.address().chunkX())
-                .thenComparingInt(record -> record.address().chunkZ()));
-        return new ScanResult(records, issues);
+    @FunctionalInterface
+    public interface ScanListener {
+        void onRecord(SnapshotRecord record) throws InterruptedException;
+        default void onIssue(ScanIssue issue) throws InterruptedException {
+        }
+    }
+
+    public record ScanSummary(int recordCount, int issueCount) {
+        public ScanSummary {
+            if (recordCount < 0 || issueCount < 0) {
+                throw new IllegalArgumentException("Journal scan counters must not be negative.");
+            }
+        }
     }
 
     public boolean hasRecord(PlanetChunkAddress address) {

@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0` y escaneo/validación asíncronos de journals en ese mismo trabajador en `0.21.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0` y escaneo/validación asíncronos de journals en ese mismo trabajador en `0.21.0` y canalización con memoria acotada para los resultados de recuperación en `0.22.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1030,5 +1030,20 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Medir TPS, tiempo de escaneo y memoria máxima con un conjunto grande de registros.
 
 **Límite de 0.21.0:** el escaneo inicial, la validación de journals y la verificación/lectura de payloads ya usan el trabajador de disco. El hilo del servidor sigue siendo responsable de actualizar y guardar el manifiesto. Esta versión no restaura snapshots NBT en chunks activos, no sustituye archivos region vanilla y no incorpora POI ni datos de entidades. La fase permanece abierta hasta las pruebas manuales y de rendimiento.
+
+### Fase 4 — Canalización de recuperación con memoria acotada (0.22.0)
+
+- [x] Añadir una API de escaneo streaming que emite registros y errores individuales sin acumular listas completas.
+- [x] Mantener la API de escaneo tradicional como colector ordenado para compatibilidad y pruebas existentes.
+- [x] Unificar escaneo del journal y verificación de payloads en el mismo trabajador secuencial.
+- [x] Publicar únicamente resultados compactos en una cola limitada a 32 eventos; el trabajador aplica back-pressure cuando se llena.
+- [x] Limitar a 8 resultados aplicados por tick y mantener los cambios/guardado del manifiesto en el hilo del servidor.
+- [x] Añadir contadores de cola y límites al progreso/log de recuperación, más guardas CI del pipeline.
+- [ ] Probar con cientos o miles de journals y confirmar que la memoria no crece con el total de registros.
+- [ ] Confirmar que el servidor continúa respondiendo durante el llenado/vaciado de la cola.
+- [ ] Apagar el servidor con la cola llena y confirmar que el siguiente arranque reintenta todos los journals retenidos.
+- [ ] Medir TPS, uso máximo de memoria y tiempo total de recuperación.
+
+**Límite de 0.22.0:** la memoria de resultados intermedios queda acotada por la cola de 32 eventos; el listado del sistema de archivos sigue dependiendo del iterador de directorio del proveedor. El trabajador realiza el escaneo y validación de payloads; el servidor aplica hasta ocho resultados por tick y guarda el manifiesto al finalizar. No se restaura NBT en chunks activos, no se sustituyen archivos region vanilla y no se incluyen POI ni entidades. La fase permanece abierta hasta pruebas manuales y mediciones.
 
 

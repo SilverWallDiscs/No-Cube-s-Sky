@@ -70,10 +70,9 @@ public final class NoCubesSky implements ModInitializer {
                     logSnapshotRecoveryFinished(progress);
                 } else {
                     LOGGER.info(
-                            "Queued asynchronous chunk snapshot recovery | journal-scan-in-flight={} | discovered={} | max-in-flight={}",
-                            progress.journalScanInFlight(),
-                            progress.discoveredRecords(),
-                            PlanetChunkSnapshotRecovery.MAX_IN_FLIGHT_VERIFICATIONS
+                            "Queued bounded asynchronous chunk snapshot recovery | worker-in-flight={} | buffered-events={} / {} | apply-per-tick={}",
+                            progress.workerInFlight(), progress.bufferedEvents(), progress.bufferCapacity(),
+                            PlanetChunkSnapshotRecovery.MAX_EVENTS_APPLIED_PER_TICK
                     );
                 }
             } catch (IOException | RuntimeException failure) {
@@ -134,15 +133,10 @@ public final class NoCubesSky implements ModInitializer {
         }
         LOGGER.info(
                 "Automatic chunk snapshot recovery finished | discovered={} | processed={} | reconciled={} "
-                        + "| already-consistent={} | rejected={} | journal-scan-complete={} | manifest-saved={} | io-in-flight={}",
-                progress.discoveredRecords(),
-                progress.processedRecords(),
-                progress.reconciledRecords(),
-                progress.alreadyConsistentRecords(),
-                progress.rejectedRecords(),
-                progress.journalScanComplete(),
-                progress.manifestSaved(),
-                progress.verificationInFlight()
+                        + "| already-consistent={} | rejected={} | worker-in-flight={} | buffered-events={} / {} | manifest-saved={}",
+                progress.discoveredRecords(), progress.processedRecords(), progress.reconciledRecords(),
+                progress.alreadyConsistentRecords(), progress.rejectedRecords(), progress.workerInFlight(),
+                progress.bufferedEvents(), progress.bufferCapacity(), progress.manifestSaved()
         );
     }
 
