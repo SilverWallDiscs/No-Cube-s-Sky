@@ -20,6 +20,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
+import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.universe.ExplorationProgress;
@@ -62,6 +63,7 @@ public final class NoCubesSky implements ModInitializer {
     private static PlanetChunkSnapshotRecovery.RecoverySession startupSnapshotRecovery;
     private static ExecutorService snapshotCommitExecutor;
     private static PendingSnapshotCommit pendingSnapshotCommit;
+    private static PendingSnapshotVerification pendingSnapshotVerification;
 
     @Override
     public void onInitialize() {
@@ -69,6 +71,7 @@ public final class NoCubesSky implements ModInitializer {
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            processPendingSnapshotVerification();
             processPendingSnapshotCommit();
             processStartupSnapshotRecovery();
         });
@@ -139,6 +142,66 @@ public final class NoCubesSky implements ModInitializer {
         return 1;
     }
 
+    private static void processPendingSnapshotVerification() {
+        PendingSnapshotVerification pending = pendingSnapshotVerification;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotVerification = null;
+        try {
+            SnapshotPayloadVerifier.VerificationResult result = pending.future().get();
+            boolean registered = PlanetChunkManifestSavedData.get(pending.world(), pending.universe())
+                    .manifest()
+                    .contains(result.address().planetId(), result.address().chunkX(), result.address().chunkZ());
+            String message = "Chunk snapshot verified | planet=" + pending.planetName()
+                    + " | chunk=(" + result.address().chunkX() + "," + result.address().chunkZ() + ")"
+                    + " | payload=" + result.payloadBytes() + " bytes"
+                    + " | file=" + result.fileBytes() + " bytes"
+                    + " | captured-at=" + result.capturedAtMillis()
+                    + " | sha256=" + result.sha256()
+                    + " | journal-matched=true"
+                    + " | manifest-registered=" + registered;
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Snapshot verification result collection was interrupted.", interrupted);
+            notifySnapshotVerificationFailure(pending, "Verification result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException
+                    ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.warn("Asynchronous snapshot verification failed: {}",
+                    reason == null ? "Unknown verification error." : reason);
+            notifySnapshotVerificationFailure(pending,
+                    reason == null ? "Unknown verification error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to report asynchronous snapshot verification result.", failure);
+            notifySnapshotVerificationFailure(pending,
+                    "Unable to report verification result: " + failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotVerificationFailure(
+            PendingSnapshotVerification pending, String reason
+    ) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Chunk snapshot verification failed: " + reason;
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        }
+    }
+
+    private static boolean hasPendingSnapshotDiskOperation() {
+        return pendingSnapshotCommit != null || pendingSnapshotVerification != null;
+    }
+
     private static void processPendingSnapshotCommit() {
         PendingSnapshotCommit pending = pendingSnapshotCommit;
         if (pending == null || !pending.future().isDone()) {
@@ -202,6 +265,11 @@ public final class NoCubesSky implements ModInitializer {
         pendingSnapshotCommit = null;
         if (pending != null) {
             pending.future().cancel(true);
+        }
+        PendingSnapshotVerification verification = pendingSnapshotVerification;
+        pendingSnapshotVerification = null;
+        if (verification != null) {
+            verification.future().cancel(true);
         }
         ExecutorService executor = snapshotCommitExecutor;
         snapshotCommitExecutor = null;
@@ -774,9 +842,9 @@ public final class NoCubesSky implements ModInitializer {
             ));
             return 0;
         }
-        if (pendingSnapshotCommit != null) {
+        if (hasPendingSnapshotDiskOperation()) {
             source.sendError(Text.literal(
-                    "A chunk snapshot disk commit is already in progress. Wait for it to finish before starting another."
+                    "A chunk snapshot disk operation is already in progress. Wait for it to finish before starting another."
             ));
             return 0;
         }
@@ -894,29 +962,47 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before verifying a snapshot."
+            ));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."
+            ));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot disk worker is not available yet. Try again after server startup."));
+            return 0;
+        }
 
         ServerWorld world = player.getServerWorld();
         Universe universe = UniverseSavedData.get(world).universe();
         PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        PlanetChunkSnapshotJournal journal = getPlanetChunkSnapshotJournal(world, universe.id());
+        PlanetChunkPayloadStore store = getPlanetChunkPayloadStore(world, universe.id());
         try {
-            PlanetChunkPayloadStore.StoredPayload stored =
-                    getPlanetChunkPayloadStore(world, universe.id()).load(address);
-            boolean registered = PlanetChunkManifestSavedData.get(world, universe)
-                    .manifest()
-                    .contains(address.planetId(), address.chunkX(), address.chunkZ());
-
+            Future<SnapshotPayloadVerifier.VerificationResult> future = executor.submit(
+                    () -> SnapshotPayloadVerifier.verify(journal, store, address)
+            );
+            pendingSnapshotVerification = new PendingSnapshotVerification(
+                    future, world, universe, address, universe.primaryPlanet().name(), player.getUuid()
+            );
             source.sendFeedback(() -> Text.literal(
-                    "Chunk snapshot verified | planet=" + universe.primaryPlanet().name()
+                    "Chunk snapshot verification queued asynchronously | planet=" + universe.primaryPlanet().name()
                             + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
-                            + " | payload=" + stored.compressedNbt().length + " bytes"
-                            + " | file=" + stored.fileBytes() + " bytes"
-                            + " | captured-at=" + stored.capturedAtMillis()
-                            + " | sha256=" + stored.sha256()
-                            + " | manifest-registered=" + registered
+                            + " | disk-verification=queued"
+                            + " | journal-and-payload-check=awaiting-worker"
             ), false);
             return 1;
-        } catch (IOException | RuntimeException failure) {
-            source.sendError(Text.literal("Chunk snapshot verification failed: " + failure.getMessage()));
+        } catch (RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Chunk snapshot verification could not be queued. Cause: " + failure.getMessage()
+            ));
             return 0;
         }
     }
@@ -1003,6 +1089,16 @@ public final class NoCubesSky implements ModInitializer {
         }
         return 1;
     }
+    private record PendingSnapshotVerification(
+            Future<SnapshotPayloadVerifier.VerificationResult> future,
+            ServerWorld world,
+            Universe universe,
+            PlanetChunkAddress address,
+            String planetName,
+            UUID playerId
+    ) {
+    }
+
     private record PendingSnapshotCommit(
             Future<PlanetChunkPayloadStore.Receipt> future,
             ServerWorld world,

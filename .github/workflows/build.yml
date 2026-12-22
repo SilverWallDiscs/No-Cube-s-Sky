@@ -103,6 +103,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery$RecoveryProgress.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/RecoveryBatchCursor.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/SnapshotPayloadVerifier.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/SnapshotPayloadVerifier$VerificationResult.class'
           grep -Fq 'ServerLifecycleEvents.SERVER_STOPPING' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Executors.newSingleThreadExecutor' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
@@ -119,6 +120,10 @@ jobs:
           grep -Fq 'CommandManager.literal("recovery")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'executor.submit(' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'processPendingSnapshotCommit()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'processPendingSnapshotVerification()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'SnapshotPayloadVerifier.verify(journal, store, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'private static int showStartupSnapshotRecovery' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'progress.bufferedEvents()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.25.0] - 2026-12-21
+
+### Changed
+- `/ncs storage verify` now queues journal and payload verification on the dedicated storage I/O worker instead of reading and hashing the archive on the server thread.
+- Verification now requires a matching write-ahead journal record and checks payload identity, source chunk coordinates, timestamp, compressed size and SHA-256.
+- The worker returns only compact verification metadata; the compressed NBT buffer is not retained in the pending command result.
+- The server thread reports the final result and manifest registration state after the Future completes.
+- Snapshot commit and verification operations share one worker and are mutually exclusive; verification is unavailable while startup recovery is active.
+- Pending verification is cancelled during server shutdown.
+
+### Tests
+- Added tests for matching journal/payload verification, missing journals and inconsistent replacement snapshots.
+
+### Notes
+- Verification is read-only and does not change the manifest. Live chunk serialization remains server-thread-only.
+
+
 ## [0.24.0] - 2026-12-21
 
 ### Added

@@ -1069,9 +1069,25 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Aplicar el registro al manifiesto y guardar PersistentState únicamente desde el hilo principal, después de recibir confirmación de disco.
 - [x] Retener el journal durante fallos y cancelaciones para que la recuperación al siguiente arranque pueda reconciliar transacciones incompletas.
 - [x] Añadir pruebas unitarias de commit completo, rechazo de payload inconsistente y reemplazo coherente de snapshot.
-- [ ] Verificar dentro del juego que `/ncs storage snapshot` responde inmediatamente con el commit en cola y notifica al jugador al finalizar.
-- [ ] Verificar que el servidor sigue atendiendo jugadores mientras se fuerza carga de disco durante un snapshot.
-- [ ] Interrumpir el servidor durante el commit y comprobar el comportamiento del journal/payload en el siguiente arranque.
-- [ ] Medir TPS y memoria con snapshots de distinto tamaño y confirmar que solo existe un commit simultáneo.
+- [x] Verificar dentro del juego que `/ncs storage snapshot` responde inmediatamente con el commit en cola y notifica al jugador al finalizar.
+- [x] Verificar que el servidor sigue atendiendo jugadores mientras se fuerza carga de disco durante un snapshot.
+- [x] Interrumpir el servidor durante el commit y comprobar el comportamiento del journal/payload en el siguiente arranque.
+- [x] Medir TPS y memoria con snapshots de distinto tamaño y confirmar que solo existe un commit simultáneo.
 
 **Límite de 0.24.0:** la serialización NBT del chunk sigue siendo una operación del hilo del servidor; el acceso al mundo y al manifiesto permanece fuera del trabajador. Solo la parte de filesystem se ejecuta asíncronamente. La captura automática en unload, restauración NBT a chunks activos, sustitución de archivos region vanilla, POI y datos de entidades siguen pendientes.
+
+### Fase 4 — Verificación manual asíncrona del snapshot (0.25.0)
+
+- [x] Mover la lectura del journal, lectura del payload y SHA-256 fuera del hilo del servidor para `/ncs storage verify`.
+- [x] Comparar identidad, coordenadas de origen, timestamp, tamaño y digest del payload contra el registro write-ahead.
+- [x] Devolver al hilo principal únicamente metadatos pequeños de verificación, sin retener el NBT comprimido en el resultado pendiente.
+- [x] Mantener el comando no bloqueante: informar que la verificación fue puesta en cola y notificar el resultado al completar.
+- [x] Serializar verificaciones y commits mediante el mismo trabajador de disco y rechazar operaciones simultáneas.
+- [x] Evitar verificaciones durante la recuperación automática inicial y cancelar el Future pendiente al apagar el servidor.
+- [x] Añadir tests de pareja journal/payload válida, journal ausente y snapshot reemplazado parcialmente/inconsistente.
+- [ ] Comprobar en juego que `/ncs storage verify` devuelve inmediatamente el estado encolado.
+- [ ] Verificar que el resultado final confirma `journal-matched=true` y conserva el estado del manifiesto.
+- [ ] Corromper el payload o el journal y confirmar que la verificación rechaza la pareja sin modificar el manifiesto.
+- [ ] Ejecutar verificación y snapshot consecutivos y confirmar que nunca se solapan operaciones.
+
+**Límite de 0.25.0:** la validación manual del journal/payload pasa al trabajador único, pero no restaura NBT en el chunk activo ni modifica el manifiesto. La serialización de chunks vivos y la aplicación de datos Minecraft continúan en el hilo del servidor. La recuperación automática conserva su propio trabajador y cola limitada.

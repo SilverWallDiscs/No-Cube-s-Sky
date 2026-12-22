@@ -30,7 +30,74 @@ class SnapshotPayloadVerifierTest {
                         PlanetChunkSnapshotJournal.sha256Hex(payload)
                 );
 
-        assertDoesNotThrow(() -> SnapshotPayloadVerifier.verify(store, record));
+        SnapshotPayloadVerifier.VerificationResult result =
+                assertDoesNotThrow(() -> SnapshotPayloadVerifier.verify(store, record));
+        assertEquals(address, result.address());
+        assertEquals(-4, result.sourceChunkX());
+        assertEquals(7, result.sourceChunkZ());
+        assertEquals(123456L, result.capturedAtMillis());
+        assertEquals(payload.length, result.payloadBytes());
+        assertEquals(store.filePathFor(address).toFile().length(), result.fileBytes());
+        assertEquals(record.payloadSha256(), result.sha256());
+    }
+
+    @Test
+    void verifiesJournalAndPayloadTogetherAndReturnsCompactMetadata() throws IOException {
+        PlanetChunkPayloadStore store = new PlanetChunkPayloadStore(temporaryDirectory, UNIVERSE);
+        PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress address = new PlanetChunkAddress(UNIVERSE, PLANET, 10, -11);
+        byte[] payload = new byte[]{11, 12, 13, 14};
+        PlanetChunkSnapshotJournal.SnapshotRecord record =
+                new PlanetChunkSnapshotJournal.SnapshotRecord(
+                        address, 10, -11, 98765L, payload.length,
+                        PlanetChunkSnapshotJournal.sha256Hex(payload)
+                );
+        journal.writeIntent(record);
+        store.save(address, 10, -11, 98765L, payload);
+
+        SnapshotPayloadVerifier.VerificationResult result =
+                SnapshotPayloadVerifier.verify(journal, store, address);
+
+        assertEquals(address, result.address());
+        assertEquals(payload.length, result.payloadBytes());
+        assertEquals(record.payloadSha256(), result.sha256());
+        assertTrue(result.fileBytes() > result.payloadBytes());
+    }
+
+    @Test
+    void rejectsVerificationWhenJournalRecordIsMissing() throws IOException {
+        PlanetChunkPayloadStore store = new PlanetChunkPayloadStore(temporaryDirectory, UNIVERSE);
+        PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress address = new PlanetChunkAddress(UNIVERSE, PLANET, 20, 21);
+        store.save(address, 20, 21, 1L, new byte[]{1, 2, 3});
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> SnapshotPayloadVerifier.verify(journal, store, address)
+        );
+        assertTrue(failure.getMessage().contains("journal record is missing"));
+    }
+
+    @Test
+    void rejectsVerificationWhenJournalAndPayloadDescribeDifferentSnapshots() throws IOException {
+        PlanetChunkPayloadStore store = new PlanetChunkPayloadStore(temporaryDirectory, UNIVERSE);
+        PlanetChunkSnapshotJournal journal = new PlanetChunkSnapshotJournal(temporaryDirectory, UNIVERSE);
+        PlanetChunkAddress address = new PlanetChunkAddress(UNIVERSE, PLANET, 30, 31);
+        byte[] oldPayload = new byte[]{1, 1, 1};
+        byte[] newPayload = new byte[]{2, 2, 2};
+        store.save(address, 30, 31, 100L, oldPayload);
+        PlanetChunkSnapshotJournal.SnapshotRecord newerRecord =
+                new PlanetChunkSnapshotJournal.SnapshotRecord(
+                        address, 30, 31, 200L, newPayload.length,
+                        PlanetChunkSnapshotJournal.sha256Hex(newPayload)
+                );
+        journal.writeIntent(newerRecord);
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> SnapshotPayloadVerifier.verify(journal, store, address)
+        );
+        assertTrue(failure.getMessage().contains("metadata or SHA-256"));
     }
 
     @Test
