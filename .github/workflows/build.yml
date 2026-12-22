@@ -162,7 +162,7 @@ jobs:
           grep -Fq 'PlanetChunkSnapshotPreparer.prepare(' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'DataFixTypes.CHUNK.update' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparer.java
           grep -Fq 'source-archive-preserved=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
-          grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparer.java
+          grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES = 128L * 1024L * 1024L' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
           grep -Fq 'PlanetChunkSnapshotRestorePreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES = 128L * 1024L * 1024L' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
           grep -Fq 'MAX_NBT_DEPTH = 64' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
