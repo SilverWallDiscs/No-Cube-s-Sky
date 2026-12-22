@@ -27,6 +27,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRestorePreview;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotPreparer;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotPreparedStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkRestorePlanner;
+import dev.silverwall.nocubessky.storage.PlanetChunkRestoreBackupService;
 import dev.silverwall.nocubessky.storage.PlanetChunkRestoreTransactionJournal;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
@@ -91,6 +92,8 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotPreparation pendingSnapshotPreparation;
     private static PendingSnapshotRestorePlan pendingSnapshotRestorePlan;
     private static PendingSnapshotRestorePlanStatus pendingSnapshotRestorePlanStatus;
+    private static PendingSnapshotRestoreBackup pendingSnapshotRestoreBackup;
+    private static PendingSnapshotRestoreBackupStatus pendingSnapshotRestoreBackupStatus;
     private static final PlanetChunkSnapshotQueue AUTOMATIC_SNAPSHOT_QUEUE = new PlanetChunkSnapshotQueue();
     private static final ArrayDeque<PendingAutomaticSnapshot> pendingAutomaticSnapshots = new ArrayDeque<>();
     private static final Map<ServerWorld, PlanetChunkLifecycleIndex> ACTIVE_PLANET_CHUNK_INDEXES =
@@ -109,6 +112,8 @@ public final class NoCubesSky implements ModInitializer {
             processPendingSnapshotPreparation();
             processPendingSnapshotRestorePlan();
             processPendingSnapshotRestorePlanStatus();
+            processPendingSnapshotRestoreBackup();
+            processPendingSnapshotRestoreBackupStatus();
             processPendingSnapshotManifestPreview();
             processPendingSnapshotAudit();
             processPendingSnapshotVerification();
@@ -582,7 +587,8 @@ public final class NoCubesSky implements ModInitializer {
         return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null
                 || pendingSnapshotManifestPreview != null || pendingSnapshotRecovery != null
                 || pendingSnapshotRestorePreview != null || pendingSnapshotPreparation != null
-                || pendingSnapshotRestorePlan != null || pendingSnapshotRestorePlanStatus != null;
+                || pendingSnapshotRestorePlan != null || pendingSnapshotRestorePlanStatus != null
+                || pendingSnapshotRestoreBackup != null || pendingSnapshotRestoreBackupStatus != null;
     }
 
     private static void processPendingAutomaticSnapshotCommits() {
@@ -715,6 +721,16 @@ public final class NoCubesSky implements ModInitializer {
         if (restorePlanStatus != null) {
             restorePlanStatus.future().cancel(true);
         }
+        PendingSnapshotRestoreBackup restoreBackup = pendingSnapshotRestoreBackup;
+        pendingSnapshotRestoreBackup = null;
+        if (restoreBackup != null) {
+            restoreBackup.future().cancel(true);
+        }
+        PendingSnapshotRestoreBackupStatus restoreBackupStatus = pendingSnapshotRestoreBackupStatus;
+        pendingSnapshotRestoreBackupStatus = null;
+        if (restoreBackupStatus != null) {
+            restoreBackupStatus.future().cancel(true);
+        }
         PendingSnapshotPreparation preparation = pendingSnapshotPreparation;
         pendingSnapshotPreparation = null;
         if (preparation != null) {
@@ -837,6 +853,10 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> createCurrentPlanetChunkRestorePlan(context.getSource())))
                         .then(CommandManager.literal("restore-plan-status")
                                 .executes(context -> showCurrentPlanetChunkRestorePlan(context.getSource())))
+                        .then(CommandManager.literal("restore-backup")
+                                .executes(context -> captureCurrentPlanetChunkRestoreBackup(context.getSource())))
+                        .then(CommandManager.literal("restore-backup-status")
+                                .executes(context -> showCurrentPlanetChunkRestoreBackup(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -1830,6 +1850,239 @@ public final class NoCubesSky implements ModInitializer {
         }
     }
 
+
+    private static int captureCurrentPlanetChunkRestoreBackup(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (!(player.getServerWorld().getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            source.sendError(Text.literal("Restore backup capture requires the native square-planet generator."));
+            return 0;
+        }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal("Wait until startup snapshot recovery finishes before capturing a restore backup."));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal("Another snapshot disk operation is already in progress."));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot storage worker is not available yet."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
+        try {
+            // Minecraft chunk serialization must happen on the server thread. Only disk validation/write is queued.
+            byte[] liveChunkNbt = ServerWorldChunkPayloadCapture.capture(world, address.chunkX(), address.chunkZ());
+            Future<PlanetChunkRestoreBackupService.BackupResult> future = executor.submit(
+                    () -> PlanetChunkRestoreBackupService.capture(archiveRoot, address, liveChunkNbt));
+            pendingSnapshotRestoreBackup = new PendingSnapshotRestoreBackup(
+                    future, world, address, universe.primaryPlanet().name(), player.getUuid());
+            source.sendFeedback(() -> Text.literal(
+                    "Chunk restore rollback backup queued"
+                            + " | planet=" + universe.primaryPlanet().name()
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | live-chunk-serialization=complete"
+                            + " | disk-validation-and-write=queued"
+                            + " | restore-applied=false"
+            ), false);
+            return 1;
+        } catch (IOException | RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Chunk restore rollback backup could not be queued. Cause: " + failure.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int showCurrentPlanetChunkRestoreBackup(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal("Wait until startup snapshot recovery finishes before checking restore backup status."));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal("Another snapshot disk operation is already in progress."));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot storage worker is not available yet."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
+        try {
+            Future<Optional<PlanetChunkRestoreBackupService.BackupResult>> future =
+                    executor.submit(() -> PlanetChunkRestoreBackupService.status(archiveRoot, address));
+            pendingSnapshotRestoreBackupStatus = new PendingSnapshotRestoreBackupStatus(
+                    future, world, address, player.getUuid());
+            source.sendFeedback(() -> Text.literal(
+                    "Chunk restore rollback backup status queued"
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | disk-read-and-integrity-check=queued"
+            ), false);
+            return 1;
+        } catch (RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Restore rollback backup status could not be queued. Cause: " + failure.getMessage()));
+            return 0;
+        }
+    }
+
+    private static void processPendingSnapshotRestoreBackup() {
+        PendingSnapshotRestoreBackup pending = pendingSnapshotRestoreBackup;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotRestoreBackup = null;
+        try {
+            PlanetChunkRestoreBackupService.BackupResult result = pending.future().get();
+            var record = result.record();
+            String message = "Chunk restore rollback backup captured"
+                    + " | transaction=" + record.transactionId()
+                    + " | planet=" + pending.planetName()
+                    + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                    + " | state=PLANNED"
+                    + " | data-version=" + record.dataVersion()
+                    + " | sections=" + result.sections()
+                    + " | block-entities=" + result.blockEntities()
+                    + " | payload=" + record.payloadBytes() + " bytes"
+                    + " | file=" + result.fileBytes() + " bytes"
+                    + " | sha256=" + record.payloadSha256()
+                    + " | backup=" + result.file()
+                    + " | world-mutation=false"
+                    + " | restore-applied=false";
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            notifySnapshotRestoreBackupFailure(pending, "Result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.warn("Chunk restore rollback backup capture failed for {}.",
+                    pending.address(), cause == null ? failure : cause);
+            notifySnapshotRestoreBackupFailure(
+                    pending, reason == null ? "Unknown restore backup error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to collect chunk restore rollback backup result.", failure);
+            notifySnapshotRestoreBackupFailure(pending,
+                    failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotRestoreBackupFailure(
+            PendingSnapshotRestoreBackup pending, String reason
+    ) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Chunk restore rollback backup rejected"
+                + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                + " | cause=" + reason
+                + " | world-mutation=false"
+                + " | restore-applied=false";
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        } else {
+            LOGGER.warn("{}", message);
+        }
+    }
+
+    private static void processPendingSnapshotRestoreBackupStatus() {
+        PendingSnapshotRestoreBackupStatus pending = pendingSnapshotRestoreBackupStatus;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotRestoreBackupStatus = null;
+        try {
+            Optional<PlanetChunkRestoreBackupService.BackupResult> optional = pending.future().get();
+            String message;
+            if (optional.isEmpty()) {
+                message = "Chunk restore rollback backup | status=not-found"
+                        + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")";
+            } else {
+                var result = optional.orElseThrow();
+                var record = result.record();
+                message = "Chunk restore rollback backup"
+                        + " | status=verified"
+                        + " | transaction=" + record.transactionId()
+                        + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                        + " | data-version=" + record.dataVersion()
+                        + " | sections=" + result.sections()
+                        + " | block-entities=" + result.blockEntities()
+                        + " | payload=" + record.payloadBytes() + " bytes"
+                        + " | file=" + result.fileBytes() + " bytes"
+                        + " | sha256=" + record.payloadSha256()
+                        + " | backup=" + result.file()
+                        + " | restore-applied=false";
+            }
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            notifySnapshotRestoreBackupStatusFailure(pending, "Result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.warn("Chunk restore rollback backup status failed for {}.",
+                    pending.address(), cause == null ? failure : cause);
+            notifySnapshotRestoreBackupStatusFailure(
+                    pending, reason == null ? "Unknown restore backup status error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to collect restore rollback backup status.", failure);
+            notifySnapshotRestoreBackupStatusFailure(
+                    pending, failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotRestoreBackupStatusFailure(
+            PendingSnapshotRestoreBackupStatus pending, String reason
+    ) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Chunk restore rollback backup status unavailable"
+                + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                + " | cause=" + reason;
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        } else {
+            LOGGER.warn("{}", message);
+        }
+    }
+
     private static int prepareCurrentPlanetChunkSnapshot(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -2204,6 +2457,23 @@ public final class NoCubesSky implements ModInitializer {
             Future<PlanetChunkPayloadStore.Receipt> future,
             PlanetChunkAddress address,
             String planetName
+    ) {
+    }
+
+    private record PendingSnapshotRestoreBackup(
+            Future<PlanetChunkRestoreBackupService.BackupResult> future,
+            ServerWorld world,
+            PlanetChunkAddress address,
+            String planetName,
+            UUID playerId
+    ) {
+    }
+
+    private record PendingSnapshotRestoreBackupStatus(
+            Future<Optional<PlanetChunkRestoreBackupService.BackupResult>> future,
+            ServerWorld world,
+            PlanetChunkAddress address,
+            UUID playerId
     ) {
     }
 

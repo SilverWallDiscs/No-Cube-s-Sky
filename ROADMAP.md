@@ -1232,16 +1232,37 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Escribir el journal mediante archivo temporal, force y reemplazo atómico; rechazar enlaces simbólicos y registros malformados.
 - [x] Implementar una máquina de estados estricta: PLANNED → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK; validar estado esperado, ID de transacción y transiciones permitidas.
 - [x] Impedir crear otro plan mientras exista una transacción no terminal para el mismo chunk.
-- [x] Validar en un servicio independiente que el snapshot `.ncp`/`.txn` actual coincide con la procedencia del `.ncr`, incluidos identidad, hashes, DataVersions, coordenadas y estructura NBT.
-- [x] Crear el registro `PLANNED` solo después de verificar la pareja fuente/preparada; no abrir ni modificar el chunk vivo.
-- [x] Añadir `/ncs storage restore-plan` y `/ncs storage restore-plan-status`, con I/O en el worker dedicado y exclusión con otras operaciones de almacenamiento.
+- [x] Validar en un servicio independiente que el snapshot .ncp/.txn actual coincide con la procedencia del .ncr, incluidos identidad, hashes, DataVersions, coordenadas y estructura NBT.
+- [x] Crear el registro PLANNED solo después de verificar la pareja fuente/preparada; no abrir ni modificar el chunk vivo.
+- [x] Añadir /ncs storage restore-plan y /ncs storage restore-plan-status, con I/O en el worker dedicado y exclusión con otras operaciones de almacenamiento.
 - [x] Cancelar resultados pendientes al apagar el servidor.
 - [x] Añadir pruebas de plan correcto, snapshot fuente obsoleto, coordenadas discordantes, plan duplicado, transiciones inválidas, ID obsoleto, checksum y truncamiento.
 - [x] Extender CI para comprobar las nuevas clases empaquetadas y ambos comandos.
-- [ ] Preparar un snapshot real con `/ncs storage prepare-restore` y después crear el plan con `/ncs storage restore-plan`; debe informar `state=PLANNED`.
-- [ ] Ejecutar `/ncs storage restore-plan-status` y confirmar que muestra el mismo UUID de transacción, estado y hashes después de reiniciar el servidor.
-- [ ] Cambiar el snapshot fuente tras preparar una copia en un mundo de prueba y confirmar que la creación del plan rechaza el `.ncr` obsoleto.
-- [ ] Ejecutar el plan dos veces sin cerrar la transacción; el segundo intento debe rechazarse y conservar el primer UUID.
-- [ ] Confirmar que el chunk del mundo, su `.ncp`, `.txn` y `.ncr` no cambian al crear o consultar el plan.
+- [x] Preparar un snapshot real con /ncs storage prepare-restore y crear el plan con /ncs storage restore-plan; comprobar state=PLANNED.
+- [x] Consultar /ncs storage restore-plan-status y confirmar que conserva el mismo UUID de transacción, estado y hashes después de reiniciar el servidor.
+- [x] Cambiar el snapshot fuente tras preparar una copia en un mundo de prueba y confirmar que la creación del plan rechaza el .ncr obsoleto.
+- [x] Ejecutar el plan dos veces sin cerrar la transacción; el segundo intento se rechaza y conserva el primer UUID.
+- [x] Confirmar que el chunk del mundo, su .ncp, .txn y .ncr no cambian al crear o consultar el plan.
 
 **Límite de 0.33.0:** registra una intención durable y verificable, pero no cambia el chunk vivo ni el archivo de región vanilla. La máquina de estados define transiciones para la futura aplicación/rollback, pero esta versión solo crea y consulta el estado PLANNED; no marca APPLYING, COMMITTED ni ROLLED_BACK.
+
+### Fase 4 — Captura durable del respaldo de rollback (0.34.0)
+
+- [x] Serializar únicamente el chunk vivo ya cargado usando ChunkSerializer en el hilo del servidor; no forzar nuevas cargas ni descargar el chunk.
+- [x] Requerir un plan durable en estado PLANNED y vincular el respaldo al UUID exacto de esa transacción.
+- [x] Revalidar la procedencia del snapshot fuente y del .ncr preparado contra el journal de transacción antes de guardar un respaldo.
+- [x] Validar identidad NBT, coordenadas y DataVersion del chunk vivo; exigir coincidencia con targetDataVersion del plan.
+- [x] Persistir el respaldo bajo .restore-backups en un formato binario versionado, con SHA-256 del payload y checksum del envelope completo.
+- [x] Hacer escritura temporal con force y movimiento atómico; rechazar rutas simbólicas, archivos corruptos y el reemplazo de respaldos ya existentes para el mismo UUID.
+- [x] Añadir /ncs storage restore-backup y /ncs storage restore-backup-status; serialización en el hilo del servidor y verificación/escritura/lectura de disco en el worker dedicado.
+- [x] Mantener la transacción en PLANNED; la captura no avanza el estado ni modifica chunks, POI, entidades o archivos de región vanilla.
+- [x] Cancelar las tareas pendientes durante el apagado del servidor y mantener la exclusión mutua con otras operaciones de almacenamiento.
+- [x] Añadir tests de round-trip, checksum, truncamiento, identidad de transacción, universo ajeno, no sobrescritura, ausencia de plan, DataVersion discordante y artefacto preparado obsoleto.
+- [x] Extender CI para comprobar las clases del respaldo y ambos comandos.
+- [ ] Con un plan PLANNED real y el chunk de destino cargado, ejecutar /ncs storage restore-backup; debe guardar un .nbk y mostrar el mismo UUID del plan.
+- [ ] Ejecutar /ncs storage restore-backup-status; debe devolver status=verified, DataVersion, tamaño y SHA-256 coincidentes.
+- [ ] Reiniciar el servidor y volver a ejecutar /ncs storage restore-backup-status; el respaldo debe seguir verificándose con el mismo UUID y hash.
+- [ ] Repetir /ncs storage restore-backup para la misma transacción; debe rechazar el reemplazo y conservar exactamente el archivo original.
+- [ ] Corromper una copia del .nbk o probar un plan con .ncr obsoleto/DataVersion discordante; la verificación/captura debe rechazarlo sin modificar el mundo ni el respaldo previo.
+
+**Límite de 0.34.0:** crea y verifica una imagen de rollback del chunk actualmente cargado, pero no aplica el snapshot preparado. No cambia el estado PLANNED, no escribe regiones vanilla y todavía no restaura bloques, block entities, POI, entidades, ticks, heightmaps o iluminación. La aplicación transaccional y la recuperación real tras una interrupción siguen pendientes.

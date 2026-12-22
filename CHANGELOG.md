@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.34.0] - 2026-12-22
+
+### Added
+- Transaction-bound live chunk rollback backups, stored separately under .restore-backups.
+- /ncs storage restore-backup captures the currently loaded chunk on the server thread and persists its validated NBT asynchronously.
+- /ncs storage restore-backup-status reloads and verifies backup identity, DataVersion, payload SHA-256 and envelope checksum.
+- Immutable backup files keyed by universe, planet, chunk and restore transaction UUID.
+
+### Changed
+- Restore backup capture now revalidates the durable plan, source snapshot and prepared artifact before writing.
+- Restore backup capture remains read-only with respect to the live world and keeps the transaction in PLANNED.
+
+### Safety
+- No live chunk application, vanilla region write, POI/entity restore or transaction-state advancement is performed in 0.34.0.
+
+
 ## [0.33.0] - 2026-12-22
 
 ### Added

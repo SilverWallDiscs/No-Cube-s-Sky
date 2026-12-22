@@ -91,6 +91,9 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotPreparer.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePlanner.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreBackupStore.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreBackupStore\$BackupRecord.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreBackupService.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -166,6 +169,11 @@ jobs:
           grep -Fq 'source-archive-preserved=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("restore-plan")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("restore-plan-status")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("restore-backup")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("restore-backup-status")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'ServerWorldChunkPayloadCapture.capture(world, address.chunkX(), address.chunkZ())' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkRestoreBackupService.capture(archiveRoot, address, liveChunkNbt)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkRestoreBackupService.status(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkRestorePlanner.create(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal.createPlan(' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestorePlanner.java
           grep -Fq 'ROLLBACK_REQUIRED' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.java
