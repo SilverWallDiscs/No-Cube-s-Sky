@@ -97,6 +97,11 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight\$PreflightResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreview.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreview$RecoveryResult.class'
+          grep -Fq 'CommandManager.literal("restore-recovery-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkRestoreRecoveryPreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'journal-only=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer\$ArmResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'

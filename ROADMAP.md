@@ -1298,11 +1298,29 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Mantener la operación sin cambios en chunks, block entities, POI, entidades ni archivos de región vanilla.
 - [x] Añadir tests de autorización válida, backup ausente, preparado corrupto, doble autorización y estados fuera de secuencia.
 - [x] Extender CI para comprobar el nuevo estado, la clase empaquetada, ArmResult y el comando.
-- [ ] Con los cuatro artefactos válidos, ejecutar /ncs storage restore-arm; debe mostrar el mismo UUID y state=READY_TO_APPLY.
-- [ ] Ejecutar /ncs storage restore-plan-status y confirmar que READY_TO_APPLY queda guardado en el journal.
-- [ ] Reiniciar el servidor y consultar el estado; READY_TO_APPLY debe persistir con el mismo UUID y hashes.
-- [ ] Repetir /ncs storage restore-arm para esa misma transacción; debe rechazar la segunda autorización sin cambiar el UUID ni la fecha de actualización.
-- [ ] Retirar/corromper el backup o el preparado antes de armar; el comando debe rechazar la autorización y conservar la transacción en PLANNED.
+- [x] Con los cuatro artefactos válidos, ejecutar /ncs storage restore-arm; debe mostrar el mismo UUID y state=READY_TO_APPLY.
+- [x] Ejecutar /ncs storage restore-plan-status y confirmar que READY_TO_APPLY queda guardado en el journal.
+- [x] Reiniciar el servidor y consultar el estado; READY_TO_APPLY debe persistir con el mismo UUID y hashes.
+- [x] Repetir /ncs storage restore-arm para esa misma transacción; debe rechazar la segunda autorización sin cambiar el UUID ni la fecha de actualización.
+- [x] Retirar/corromper el backup o el preparado antes de armar; el comando debe rechazar la autorización y conservar la transacción en PLANNED.
 
 **Límite de 0.36.0:** READY_TO_APPLY es una autorización durable, no una restauración. No inicia APPLYING, no deserializa el NBT, no cambia el chunk vivo y no escribe regiones vanilla. POI, regiones de entidades y recuperación de una aplicación interrumpida siguen siendo trabajo futuro.
 
+
+
+### Fase 4 — Clasificación de recuperación transaccional (0.37.0)
+
+- [x] Marcar como validadas las cinco pruebas manuales de 0.36.0 después de la confirmación del usuario.
+- [x] Añadir un clasificador de solo lectura para PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED, COMMITTED y ROLLED_BACK.
+- [x] Diferenciar un journal inexistente de un registro corrupto o incompatible.
+- [x] Exponer `/ncs storage restore-recovery-preview` para el chunk lógico actual.
+- [x] Ejecutar la lectura del journal en el worker acotado, con exclusión mutua y cancelación durante el apagado.
+- [x] Añadir pruebas para todos los estados, journal inexistente/corrupto y conservación byte a byte durante la consulta.
+- [x] Extender CI para verificar la clase empaquetada y el handler/comando.
+- [ ] Con una transacción en PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe informar que aún no se ha iniciado la aplicación.
+- [ ] Después de `restore-arm`, repetir la vista previa; debe identificar READY_TO_APPLY como autorizado pero todavía no aplicado.
+- [ ] En una copia de prueba, avanzar una transacción a APPLYING y ejecutar la vista previa; debe marcarla como ambigua y nunca intentar reanudarla.
+- [ ] En una copia de prueba, avanzar a ROLLBACK_REQUIRED; debe indicar que el respaldo debe verificarse antes de cualquier rollback.
+- [ ] Repetir la consulta y comparar el journal antes/después; UUID, estado, timestamps y bytes deben permanecer idénticos.
+
+**Límite de 0.37.0:** el clasificador consulta únicamente el journal `.rtx`. No verifica `.ncp`, `.ncr` ni `.nbk`, no inspecciona el chunk vivo y no declara recuperable un APPLYING o ROLLBACK_REQUIRED. No reanuda, no revierte y no modifica datos de Minecraft.

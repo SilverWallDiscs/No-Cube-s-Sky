@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.37.0] - 2026-12-22
+
+### Added
+- Added a read-only restore recovery classifier and `/ncs storage restore-recovery-preview` for the current logical planet chunk.
+- Classifies PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED and terminal states with explicit next-step guidance.
+- Keeps recovery preview on the bounded storage worker, with mutual exclusion and cancellation during server shutdown.
+- Added tests for every classification, missing/corrupt journals and preservation of journal bytes during inspection.
+
+### Safety
+- The preview reads only the durable transaction journal. It does not claim source/prepared/backup artifacts were revalidated, resume an interrupted apply, execute rollback or mutate the world.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added
