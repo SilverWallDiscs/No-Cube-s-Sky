@@ -21,6 +21,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotArchiveAuditor;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotManifestReconciler;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecoveryVerifier;
+import dev.silverwall.nocubessky.storage.PlanetChunkLifecycleIndex;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -37,6 +38,7 @@ import dev.silverwall.nocubessky.worldgen.SquarePlanetChunkGenerator;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.command.CommandManager;
@@ -52,6 +54,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,6 +63,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class NoCubesSky implements ModInitializer {
     public static final String MOD_ID = "no-cubes-sky";
@@ -72,12 +76,16 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotAudit pendingSnapshotAudit;
     private static PendingSnapshotManifestPreview pendingSnapshotManifestPreview;
     private static PendingSnapshotRecovery pendingSnapshotRecovery;
+    private static final Map<ServerWorld, PlanetChunkLifecycleIndex> ACTIVE_PLANET_CHUNK_INDEXES =
+            new ConcurrentHashMap<>();
 
     @Override
     public void onInitialize() {
         PlanetWorldgen.register();
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
+        ServerChunkEvents.CHUNK_LOAD.register(NoCubesSky::trackPlanetChunkLoaded);
+        ServerChunkEvents.CHUNK_UNLOAD.register(NoCubesSky::trackPlanetChunkUnloaded);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             processPendingSnapshotRecovery();
             processPendingSnapshotManifestPreview();
@@ -118,6 +126,8 @@ public final class NoCubesSky implements ModInitializer {
             cancelPendingSnapshotCommit();
             cancelStartupSnapshotRecovery();
         });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server ->
+                ACTIVE_PLANET_CHUNK_INDEXES.remove(server.getOverworld()));
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
@@ -594,6 +604,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> showUniverseDiscoveries(context.getSource()))))
                 .then(CommandManager.literal("storage")
                         .executes(context -> showPlanetChunkStorage(context.getSource()))
+                        .then(CommandManager.literal("mapping")
+                                .executes(context -> showActivePlanetChunkMapping(context.getSource())))
                         .then(CommandManager.literal("snapshot")
                                 .executes(context -> snapshotCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("verify")
@@ -1013,6 +1025,86 @@ public final class NoCubesSky implements ModInitializer {
             return false;
         }
         return true;
+    }
+
+    private static PlanetChunkLifecycleIndex getPlanetChunkLifecycleIndex(ServerWorld world) {
+        if (!World.OVERWORLD.equals(world.getRegistryKey())
+                || !(world.getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            return null;
+        }
+        return ACTIVE_PLANET_CHUNK_INDEXES.computeIfAbsent(world, ignored -> {
+            Universe universe = UniverseSavedData.get(world).universe();
+            return new PlanetChunkLifecycleIndex(universe.id(), universe.primaryPlanet().id());
+        });
+    }
+
+    private static void trackPlanetChunkLoaded(
+            ServerWorld world, net.minecraft.world.chunk.WorldChunk chunk
+    ) {
+        PlanetChunkLifecycleIndex lifecycle = getPlanetChunkLifecycleIndex(world);
+        if (lifecycle == null) {
+            return;
+        }
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        try {
+            // Until physical remapping exists, logical and temporary coordinates are identical.
+            lifecycle.onChunkLoaded(chunkX, chunkZ, chunkX, chunkZ);
+        } catch (IllegalStateException collision) {
+            LOGGER.error("Unable to bind loaded planet chunk ({}, {}) to its runtime slot.",
+                    chunkX, chunkZ, collision);
+        }
+    }
+
+    private static void trackPlanetChunkUnloaded(
+            ServerWorld world, net.minecraft.world.chunk.WorldChunk chunk
+    ) {
+        PlanetChunkLifecycleIndex lifecycle = ACTIVE_PLANET_CHUNK_INDEXES.get(world);
+        if (lifecycle == null) {
+            return;
+        }
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        boolean removed = lifecycle.onChunkUnloaded(chunkX, chunkZ, chunkX, chunkZ);
+        if (!removed) {
+            LOGGER.debug("Ignoring stale or unmatched chunk unload callback for ({}, {}).", chunkX, chunkZ);
+        }
+    }
+
+    private static int showActivePlanetChunkMapping(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        ServerWorld world = player.getServerWorld();
+        if (!(world.getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            source.sendError(Text.literal(
+                    "Runtime planet chunk mapping is available only with the native square-planet generator."
+            ));
+            return 0;
+        }
+        PlanetChunkLifecycleIndex lifecycle = ACTIVE_PLANET_CHUNK_INDEXES.get(world);
+        if (lifecycle == null) {
+            source.sendFeedback(() -> Text.literal(
+                    "Planet chunk runtime mapping | active-chunks=0 | revision=0 | initialized=false"
+                            + " | physical-remapping=false | persistent=false"
+            ), false);
+            return 1;
+        }
+        source.sendFeedback(() -> Text.literal(
+                "Planet chunk runtime mapping"
+                        + " | universe=" + lifecycle.universeId()
+                        + " | planet=" + lifecycle.planetId()
+                        + " | active-chunks=" + lifecycle.activeChunkCount()
+                        + " | revision=" + lifecycle.revision()
+                        + " | physical-remapping=false"
+                        + " | persistent=false"
+        ), false);
+        return 1;
     }
 
     private static int showPlanetChunkStorage(ServerCommandSource source) {

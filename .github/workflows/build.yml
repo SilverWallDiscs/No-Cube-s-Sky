@@ -82,6 +82,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkAddress.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSlot.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkLifecycleIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -135,6 +136,11 @@ jobs:
           grep -Fq 'processPendingSnapshotManifestPreview()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkSnapshotRecoveryVerifier.verify(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'processPendingSnapshotRecovery()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'ServerChunkEvents.CHUNK_LOAD.register' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'ServerChunkEvents.CHUNK_UNLOAD.register' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'trackPlanetChunkLoaded' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'trackPlanetChunkUnloaded' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("mapping")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'recovery.future().cancel(true)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("reconcile-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'changes-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

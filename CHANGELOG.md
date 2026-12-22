@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.29.0] - 2026-12-22
+
+### Added
+- Connected the runtime planet chunk mapping index to Fabric `ServerChunkEvents.CHUNK_LOAD` and `CHUNK_UNLOAD` for the Overworld using the native square-planet generator.
+- Added `PlanetChunkLifecycleIndex`, a Minecraft-independent lifecycle adapter around the bidirectional logical-address/temporary-slot index.
+- Runtime bindings are created when chunks load and removed only when the unload callback still matches the expected slot; repeated callbacks are idempotent.
+- Added `/ncs storage mapping` to report active mapping count, revision and current non-remapping/non-persistent status.
+- Runtime mapping state is scoped to the active Overworld and cleared when the server stops.
+- Added tests for lifecycle load/unload, idempotency, reused slots, collision handling and immutable snapshots.
+
+### Notes
+- The current prototype maps logical chunk coordinates to identical Minecraft slots for the single primary planet.
+- This increment observes residency only; it does not capture snapshots on unload, restore NBT, persist block entities/POI/entities or physically remap chunks.
+- Manual in-game lifecycle checks remain required before closing this phase.
+
 ## [0.28.0] - 2026-12-22
 
 ### Changed

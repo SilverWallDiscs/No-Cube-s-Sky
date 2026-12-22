@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, manifiesto de chunks y snapshots NBT con journal write-ahead, recuperación, verificación, auditoría y vista previa de reconciliación. La fase más reciente es `0.28.0`, que mueve la recuperación manual de snapshots al trabajador de disco y aplica el manifiesto en el hilo del servidor solo después de verificar el payload. La captura automática al descargar chunks, restauración NBT en chunks vivos, POI, entidades y recentrado físico siguen pendientes.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.29.0` conecta el índice lógico de chunks con eventos reales de carga/descarga y expone su estado en memoria. La persistencia automática por ciclo de vida, restauración NBT, POI, entidades y remapeo físico todavía no están implementados.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -908,7 +908,7 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Persistir NBT completo de chunks por identidad de planeta.
 - [ ] Integrar block entities, POI, lighting, heightmaps y entidades guardadas en chunks descargados.
 - [ ] Implementar journal durable, rollback y recuperación ante cierre abrupto.
-- [ ] Conectar el índice con el ciclo de carga/descarga real de chunks.
+- [x] Conectar el índice con el ciclo real de carga/descarga mediante ServerChunkEvents, manteniendo el mapeo en memoria y sin remapeo físico.
 - [ ] Recién entonces habilitar remapeo físico de chunks y sincronización cliente/servidor.
 
 **Límite de 0.14.0:** el índice es una estructura de coordinación en memoria. No escribe ni mueve chunks reales y no modifica los archivos de región vanilla.
@@ -1141,10 +1141,28 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Cancelar la tarea pendiente durante el apagado del servidor.
 - [x] Añadir pruebas unitarias para parejas válidas, journal ausente, payload ausente, payload corrupto y snapshots no coincidentes.
 - [x] Extender CI para comprobar que el verificador está empaquetado y que el comando usa la ruta asíncrona.
-- [ ] Con un snapshot válido ya registrado, ejecutar `/ncs storage recover`; debe confirmar que sigue consistente y no duplicar entradas ni aumentar la revisión innecesariamente.
-- [ ] Retirar del manifiesto la entrada de un chunk que conserva un snapshot válido y ejecutar la recuperación; debe restaurar el registro y guardarlo.
-- [ ] Ejecutar la recuperación en un chunk sin journal; debe indicar que no hay registro y dejar el manifiesto intacto.
-- [ ] En una copia del mundo, corromper el payload de un snapshot y ejecutar la recuperación; debe rechazarlo y no actualizar el manifiesto.
-- [ ] Ejecutar recuperación con un payload grande y comprobar que el servidor sigue respondiendo; verificar que el journal y el payload se conservan.
+- [x] Con un snapshot válido ya registrado, ejecutar `/ncs storage recover`; debe confirmar que sigue consistente y no duplicar entradas ni aumentar la revisión innecesariamente.
+- [x] Retirar del manifiesto la entrada de un chunk que conserva un snapshot válido y ejecutar la recuperación; debe restaurar el registro y guardarlo.
+- [x] Ejecutar la recuperación en un chunk sin journal; debe indicar que no hay registro y dejar el manifiesto intacto.
+- [x] En una copia del mundo, corromper el payload de un snapshot y ejecutar la recuperación; debe rechazarlo y no actualizar el manifiesto.
+- [x] Ejecutar recuperación con un payload grande y comprobar que el servidor sigue respondiendo; verificar que el journal y el payload se conservan.
 
 **Límite de 0.28.0:** esta operación verifica y reconcilia únicamente la entrada del chunk actual en el manifiesto. No carga el NBT en el chunk vivo, no captura chunks automáticamente al descargarse y no maneja POI ni datos de entidades.
+
+### Fase 4 — Seguimiento del ciclo de vida de chunks reales (0.29.0)
+
+- [x] Crear un adaptador de ciclo de vida independiente de Minecraft alrededor del índice bidireccional de chunks.
+- [x] Registrar bindings cuando un chunk entra al Overworld con el generador nativo de planeta cuadrado.
+- [x] Liberar el binding al descargar el chunk, validando la ranura esperada para ignorar callbacks obsoletos.
+- [x] Mantener una instancia del índice por mundo/servidor y limpiar su estado al finalizar el servidor.
+- [x] Mantener por ahora coordenadas lógicas y slots físicos iguales; no mover ni reescribir chunks.
+- [x] Añadir `/ncs storage mapping` para consultar cantidad de chunks activos y revisión del índice.
+- [x] Añadir pruebas unitarias para load/unload, idempotencia, slots reutilizados, colisiones e inmutabilidad del snapshot.
+- [x] Extender CI para verificar el adaptador, ambos eventos Fabric y el comando de diagnóstico.
+- [ ] En un mundo con el preset Square Planet, ejecutar `/ncs storage mapping` al entrar y confirmar que muestra chunks activos.
+- [ ] Alejarse lo suficiente para forzar descargas y comprobar que el contador baja al recibir eventos unload.
+- [ ] Regresar a una zona descargada y comprobar que los bindings se recrean sin duplicados.
+- [ ] Explorar con dos jugadores y verificar que el índice representa la unión de chunks activos sin colisiones.
+- [ ] Reiniciar el servidor y confirmar que el índice runtime se reconstruye desde cero, sin alterar manifiestos ni payloads.
+
+**Límite de 0.29.0:** el índice solo refleja residencia de chunks del Overworld que usa el generador nativo del planeta cuadrado. El mapeo es temporal y sus coordenadas lógicas y físicas siguen siendo idénticas; no persiste NBT, no captura automáticamente al descargar, no restaura chunks y no habilita todavía varios planetas simultáneos.
