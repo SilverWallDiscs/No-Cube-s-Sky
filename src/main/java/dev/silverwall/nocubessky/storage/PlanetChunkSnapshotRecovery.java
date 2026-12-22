@@ -156,9 +156,10 @@ public final class PlanetChunkSnapshotRecovery {
                 PlanetChunkSnapshotJournal.SnapshotRecord nextRecord =
                         cursor.nextBatch(MAX_IN_FLIGHT_VERIFICATIONS).get(0);
                 pendingRecord = nextRecord;
-                pendingVerification = ioExecutor.submit(
-                        () -> SnapshotPayloadVerifier.verify(payloadStore, nextRecord)
-                );
+                pendingVerification = ioExecutor.submit(() -> {
+                    SnapshotPayloadVerifier.verify(payloadStore, nextRecord);
+                    return null;
+                });
             }
 
             if (cursor.isComplete() && pendingVerification == null) {
