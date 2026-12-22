@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * Durable state machine for a future chunk-restore transaction.
- * Version 0.33 only creates PLANNED records; no transition applies world data.
+ * READY_TO_APPLY is a durable authorization gate; no journal transition itself applies world data.
  */
 public final class PlanetChunkRestoreTransactionJournal {
     private static final int MAGIC = 0x4E435352; // NCSR
@@ -266,7 +266,8 @@ public final class PlanetChunkRestoreTransactionJournal {
         APPLYING(1, false),
         COMMITTED(2, true),
         ROLLBACK_REQUIRED(3, false),
-        ROLLED_BACK(4, true);
+        ROLLED_BACK(4, true),
+        READY_TO_APPLY(5, false);
 
         private final int code;
         private final boolean terminal;
@@ -286,7 +287,8 @@ public final class PlanetChunkRestoreTransactionJournal {
 
         private boolean allows(State next) {
             return switch (this) {
-                case PLANNED -> next == APPLYING;
+                case PLANNED -> next == READY_TO_APPLY;
+                case READY_TO_APPLY -> next == APPLYING;
                 case APPLYING -> next == COMMITTED || next == ROLLBACK_REQUIRED;
                 case ROLLBACK_REQUIRED -> next == ROLLED_BACK;
                 case COMMITTED, ROLLED_BACK -> false;

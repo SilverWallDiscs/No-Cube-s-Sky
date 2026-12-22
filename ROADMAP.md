@@ -1278,11 +1278,31 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Mantener exclusión mutua con todas las operaciones de almacenamiento y cancelar el Future durante el apagado.
 - [x] Añadir tests para el caso válido, backup ausente, fuente/preparado obsoleto, backup corrupto y estado de transacción no permitido.
 - [x] Extender CI para comprobar la clase empaquetada, el handler y el comando.
-- [ ] Crear un snapshot, preparar el NBT, crear el plan y capturar el rollback; ejecutar /ncs storage restore-preflight y confirmar transaction UUID y los tres hashes.
-- [ ] Reiniciar el servidor y repetir /ncs storage restore-preflight; debe producir el mismo UUID y SHA-256 para fuente, preparado y respaldo.
-- [ ] Retirar o renombrar el archivo .nbk en un mundo de prueba; el preflight debe rechazarlo sin crear archivos ni tocar el chunk.
-- [ ] Corromper una copia del .ncr o del .nbk; el preflight debe detectar el hash/checksum incorrecto y no reportar chunk-nbt-inputs=verified.
-- [ ] Mover la transacción fuera de PLANNED o cambiar la procedencia fuente; el preflight debe rechazar el conjunto y preservar todos los archivos.
+- [x] Crear un snapshot, preparar el NBT, crear el plan y capturar el rollback; ejecutar /ncs storage restore-preflight y confirmar transaction UUID y los tres hashes.
+- [x] Reiniciar el servidor y repetir /ncs storage restore-preflight; produce el mismo UUID y SHA-256 para fuente, preparado y respaldo.
+- [x] Retirar o renombrar el archivo .nbk en un mundo de prueba; el preflight lo rechaza sin crear archivos ni tocar el chunk.
+- [x] Corromper una copia del .ncr o del .nbk; el preflight detecta el hash/checksum incorrecto y no reporta chunk-nbt-inputs=verified.
+- [x] Mover la transacción fuera de PLANNED o cambiar la procedencia fuente; el preflight rechaza el conjunto y preserva todos los archivos.
 
 **Límite de 0.35.0:** demuestra que los tres artefactos de NBT pertenecen a un mismo plan válido y están íntegros. No significa que la restauración completa esté lista: POI y regiones de entidades no están incluidas, no se aplica ChunkSerializer.deserialize, no se altera el chunk ni se avanza a APPLYING.
+
+### Fase 4 — Autorización durable previa a la aplicación (0.36.0)
+
+- [x] Añadir el estado no terminal READY_TO_APPLY con código persistente nuevo, preservando los códigos de los estados anteriores.
+- [x] Restringir el grafo durable a PLANNED → READY_TO_APPLY → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK.
+- [x] Rechazar la transición directa PLANNED → APPLYING para impedir saltarse la barrera de validación y backup.
+- [x] Implementar PlanetChunkRestoreArmer, que ejecuta el preflight integral de fuente, preparado, plan y rollback antes de autorizar la transacción.
+- [x] Persistir READY_TO_APPLY únicamente tras validar todos los artefactos y usando el UUID y estado esperado del plan.
+- [x] Añadir /ncs storage restore-arm en el worker de almacenamiento, con exclusión mutua, mensajes de éxito/error y cancelación durante el apagado.
+- [x] Mostrar los hashes de fuente, preparado y backup junto al UUID y nuevo estado autorizado.
+- [x] Mantener la operación sin cambios en chunks, block entities, POI, entidades ni archivos de región vanilla.
+- [x] Añadir tests de autorización válida, backup ausente, preparado corrupto, doble autorización y estados fuera de secuencia.
+- [x] Extender CI para comprobar el nuevo estado, la clase empaquetada, ArmResult y el comando.
+- [ ] Con los cuatro artefactos válidos, ejecutar /ncs storage restore-arm; debe mostrar el mismo UUID y state=READY_TO_APPLY.
+- [ ] Ejecutar /ncs storage restore-plan-status y confirmar que READY_TO_APPLY queda guardado en el journal.
+- [ ] Reiniciar el servidor y consultar el estado; READY_TO_APPLY debe persistir con el mismo UUID y hashes.
+- [ ] Repetir /ncs storage restore-arm para esa misma transacción; debe rechazar la segunda autorización sin cambiar el UUID ni la fecha de actualización.
+- [ ] Retirar/corromper el backup o el preparado antes de armar; el comando debe rechazar la autorización y conservar la transacción en PLANNED.
+
+**Límite de 0.36.0:** READY_TO_APPLY es una autorización durable, no una restauración. No inicia APPLYING, no deserializa el NBT, no cambia el chunk vivo y no escribe regiones vanilla. POI, regiones de entidades y recuperación de una aplicación interrumpida siguen siendo trabajo futuro.
 

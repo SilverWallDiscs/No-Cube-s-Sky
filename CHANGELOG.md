@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.36.0] - 2026-12-22
+
+### Added
+- Added a durable READY_TO_APPLY transaction state as an explicit authorization gate after full restore preflight.
+- Added PlanetChunkRestoreArmer and /ncs storage restore-arm to revalidate source, prepared payload, transaction journal and rollback backup before the state transition.
+- Added a strict transition path PLANNED → READY_TO_APPLY → APPLYING, retaining the existing commit and rollback branches.
+- The command reports the transaction UUID and source/prepared/backup hashes after successful authorization.
+
+### Changed
+- Direct PLANNED → APPLYING transitions are now rejected so a future application cannot bypass the complete integrity gate.
+- Existing state numeric codes are preserved; READY_TO_APPLY uses a new code.
+
+### Safety
+- Authorization is durable metadata only. It does not deserialize prepared NBT, mutate live chunks or write vanilla region data.
+- POI and entity-region data remain outside the current restoration pipeline.
+
+
 ## [0.35.0] - 2026-12-22
 
 ### Added

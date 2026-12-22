@@ -96,6 +96,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreBackupService.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight\$PreflightResult.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer\$ArmResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -179,6 +181,9 @@ jobs:
           grep -Fq 'CommandManager.literal("restore-preflight")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkRestorePreflight.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'chunk-nbt-inputs=verified' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("restore-arm")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkRestoreArmer.arm(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'READY_TO_APPLY' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.java
           grep -Fq 'PlanetChunkRestorePlanner.create(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal.createPlan(' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestorePlanner.java
           grep -Fq 'ROLLBACK_REQUIRED' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreTransactionJournal.java

@@ -28,10 +28,15 @@ class PlanetChunkRestoreTransactionJournalTest {
         var created = journal.createPlan(address, 3465, 3465, PREPARED, SOURCE);
         assertEquals(PlanetChunkRestoreTransactionJournal.State.PLANNED, journal.read(address).orElseThrow().state());
 
-        var applying = journal.transition(address, created.transactionId(),
+        var ready = journal.transition(address, created.transactionId(),
                 PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY);
+        assertTrue(ready.updatedAtMillis() > created.updatedAtMillis());
+
+        var applying = journal.transition(address, created.transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY,
                 PlanetChunkRestoreTransactionJournal.State.APPLYING);
-        assertTrue(applying.updatedAtMillis() > created.updatedAtMillis());
+        assertTrue(applying.updatedAtMillis() > ready.updatedAtMillis());
 
         var rollbackRequired = journal.transition(address, created.transactionId(),
                 PlanetChunkRestoreTransactionJournal.State.APPLYING,
@@ -52,8 +57,19 @@ class PlanetChunkRestoreTransactionJournalTest {
                 PlanetChunkRestoreTransactionJournal.State.PLANNED,
                 PlanetChunkRestoreTransactionJournal.State.COMMITTED));
         assertThrows(IOException.class, () -> journal().transition(address, created.transactionId(),
-                PlanetChunkRestoreTransactionJournal.State.APPLYING,
+                PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.APPLYING));
+
+        var ready = journal().transition(address, created.transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY);
+        assertThrows(IOException.class, () -> journal().transition(address, created.transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY,
                 PlanetChunkRestoreTransactionJournal.State.COMMITTED));
+        assertThrows(IOException.class, () -> journal().transition(address, created.transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY));
+        assertEquals(PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY, ready.state());
     }
 
     @Test
@@ -62,7 +78,7 @@ class PlanetChunkRestoreTransactionJournalTest {
         var created = journal().createPlan(address, 3465, 3465, PREPARED, SOURCE);
         assertThrows(IOException.class, () -> journal().transition(address, UUID.randomUUID(),
                 PlanetChunkRestoreTransactionJournal.State.PLANNED,
-                PlanetChunkRestoreTransactionJournal.State.APPLYING));
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY));
         assertThrows(IOException.class,
                 () -> journal().createPlan(address, 3465, 3465, PREPARED, SOURCE));
         assertEquals(created.transactionId(), journal().read(address).orElseThrow().transactionId());
@@ -74,6 +90,9 @@ class PlanetChunkRestoreTransactionJournalTest {
         var first = journal().createPlan(address, 3465, 3465, PREPARED, SOURCE);
         journal().transition(address, first.transactionId(),
                 PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY);
+        journal().transition(address, first.transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY,
                 PlanetChunkRestoreTransactionJournal.State.APPLYING);
         journal().transition(address, first.transactionId(),
                 PlanetChunkRestoreTransactionJournal.State.APPLYING,

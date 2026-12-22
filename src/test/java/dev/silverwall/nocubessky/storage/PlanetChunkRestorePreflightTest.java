@@ -90,6 +90,12 @@ class PlanetChunkRestorePreflightTest {
                 address,
                 captured.record().transactionId(),
                 PlanetChunkRestoreTransactionJournal.State.PLANNED,
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY
+        );
+        new PlanetChunkRestoreTransactionJournal(temporaryDirectory, UNIVERSE).transition(
+                address,
+                captured.record().transactionId(),
+                PlanetChunkRestoreTransactionJournal.State.READY_TO_APPLY,
                 PlanetChunkRestoreTransactionJournal.State.APPLYING
         );
 
