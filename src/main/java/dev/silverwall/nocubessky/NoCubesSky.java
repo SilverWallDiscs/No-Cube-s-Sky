@@ -133,10 +133,10 @@ public final class NoCubesSky implements ModInitializer {
         }
         LOGGER.info(
                 "Automatic chunk snapshot recovery finished | discovered={} | processed={} | reconciled={} "
-                        + "| already-consistent={} | rejected={} | worker-in-flight={} | buffered-events={} / {} | manifest-saved={}",
+                        + "| already-consistent={} | rejected={} | worker-in-flight={} | buffered-events={} / {}",
                 progress.discoveredRecords(), progress.processedRecords(), progress.reconciledRecords(),
                 progress.alreadyConsistentRecords(), progress.rejectedRecords(), progress.workerInFlight(),
-                progress.bufferedEvents(), progress.bufferCapacity(), progress.manifestSaved()
+                progress.bufferedEvents(), progress.bufferCapacity()
         );
     }
 
