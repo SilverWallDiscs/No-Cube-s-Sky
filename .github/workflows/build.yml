@@ -92,6 +92,8 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotJournal$SnapshotRecord.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotJournal$ScanResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotJournal$ScanIssue.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotJournal$ScanListener.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotJournal$ScanSummary.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery$RecoverySession.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery$VerifiedSnapshot.class'
@@ -103,7 +105,6 @@ jobs:
           grep -Fq 'ServerLifecycleEvents.SERVER_STOPPING' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Executors.newSingleThreadExecutor' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
-          grep -Fq 'pendingScan = ioExecutor.submit(journal::scan)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'completedEvents = new ArrayBlockingQueue<>(MAX_BUFFERED_RECOVERY_EVENTS)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'journal.scanStreaming' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'while (applied < MAX_EVENTS_APPLIED_PER_TICK)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
