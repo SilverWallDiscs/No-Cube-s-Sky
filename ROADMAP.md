@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría, reconciliación, preflight NBT, preparación DataFixer y planes durables de restauración por chunk. La aplicación de NBT a chunks vivos, POI, entidades y remapeo físico todavía no está implementada.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría, reconciliación, preparación DataFixer, planes durables de restauración, preflight integral de source/prepared/backup y validación NBT nativa de Minecraft para la vista previa de recuperación (0.39.0). La deserialización/aplicación en chunks vivos, POI, entidades y remapeo físico todavía no está implementada.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---

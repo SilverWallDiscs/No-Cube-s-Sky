@@ -107,6 +107,11 @@ jobs:
           grep -Fq 'artifacts-revalidated=' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Restore transaction changed while its artifacts were being validated.' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight.java
           grep -Fq 'verifiesAllThreeArtifactsForEveryNonTerminalStateWithoutChangingJournal' src/test/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreviewTest.java
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreNativeNbtValidator.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreNativeNbtValidator$ValidationResult.class'
+          grep -Fq 'NbtIo.readCompressed(new ByteArrayInputStream(compressedNbt))' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreNativeNbtValidator.java
+          grep -Fq 'minecraft-native-nbt-count=' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'decodesValidChunkWithMinecraftNativeNbtReader' src/test/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreNativeNbtValidatorTest.java
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer\$ArmResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'

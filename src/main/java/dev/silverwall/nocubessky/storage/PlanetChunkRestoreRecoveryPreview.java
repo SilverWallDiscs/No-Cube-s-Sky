@@ -7,8 +7,9 @@ import java.util.Optional;
 
 /**
  * Read-only classification of a durable restore transaction after a restart.
- * The preview revalidates source, prepared and rollback artifacts for non-terminal records.
- * It never changes the journal or world data.
+ * The preview revalidates source, prepared and rollback artifacts for non-terminal records,
+ * including a detached parse with Minecraft's native NBT decoder.
+ * It never deserializes a live ProtoChunk or changes the journal/world data.
  */
 public final class PlanetChunkRestoreRecoveryPreview {
     private PlanetChunkRestoreRecoveryPreview() {

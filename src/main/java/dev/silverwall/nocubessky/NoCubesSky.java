@@ -2065,6 +2065,9 @@ public final class NoCubesSky implements ModInitializer {
                 artifactDetails = " | artifact-error="
                         + reason.substring(0, Math.min(reason.length(), 180));
             }
+            int nativeNbtVerified = result.artifacts().map(
+                    PlanetChunkRestorePreflight.PreflightResult::minecraftNativeNbtPayloadsVerified
+            ).orElse(0);
             String message = "Chunk restore recovery preview"
                     + " | status=" + result.status().code()
                     + " | transaction=" + (transaction.isPresent()
@@ -2075,6 +2078,8 @@ public final class NoCubesSky implements ModInitializer {
                     + " | next-step=" + result.status().nextStep()
                     + " | artifact-status=" + result.artifactStatus().code()
                     + artifactDetails
+                    + " | minecraft-native-nbt=" + (nativeNbtVerified == 3 ? "verified" : "not-verified")
+                    + " | minecraft-native-nbt-count=" + nativeNbtVerified + "/3"
                     + " | artifacts-revalidated=" + (result.artifactStatus()
                     == PlanetChunkRestoreRecoveryPreview.ArtifactStatus.VERIFIED)
                     + " | world-mutation=false"

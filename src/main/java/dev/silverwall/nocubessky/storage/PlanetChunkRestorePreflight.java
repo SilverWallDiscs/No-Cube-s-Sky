@@ -48,6 +48,12 @@ public final class PlanetChunkRestorePreflight {
                 PlanetChunkSnapshotRestorePreview.inspect(archiveRoot, address);
         PlanetChunkPayloadStore.StoredPayload source =
                 new PlanetChunkPayloadStore(archiveRoot, address.universeId()).load(address);
+        int minecraftNativeNbtPayloadsVerified = 0;
+        if (recoveryInspection) {
+            validateNativeNbt("source snapshot", source.compressedNbt(), address,
+                    transaction.sourceDataVersion());
+            minecraftNativeNbtPayloadsVerified++;
+        }
         if (!source.address().equals(address)
                 || !source.sha256().equals(transaction.sourceSnapshotSha256())
                 || !source.sha256().equals(sourcePreview.sha256())
@@ -70,6 +76,11 @@ public final class PlanetChunkRestorePreflight {
         if (preparedInfo.dataVersion() != transaction.targetDataVersion()) {
             throw new IOException("Prepared snapshot NBT DataVersion does not match its transaction.");
         }
+        if (recoveryInspection) {
+            validateNativeNbt("prepared snapshot", prepared.compressedNbt(), address,
+                    transaction.targetDataVersion());
+            minecraftNativeNbtPayloadsVerified++;
+        }
 
         PlanetChunkRestoreBackupStore.StoredBackup backup =
                 new PlanetChunkRestoreBackupStore(archiveRoot, address.universeId())
@@ -85,6 +96,11 @@ public final class PlanetChunkRestorePreflight {
         if (backupInfo.dataVersion() != transaction.targetDataVersion()
                 || backupInfo.dataVersion() != backup.record().dataVersion()) {
             throw new IOException("Rollback backup NBT DataVersion does not match its envelope or transaction.");
+        }
+        if (recoveryInspection) {
+            validateNativeNbt("rollback backup", backup.compressedNbt(), address,
+                    transaction.targetDataVersion());
+            minecraftNativeNbtPayloadsVerified++;
         }
 
         PlanetChunkRestoreTransactionJournal.TransactionRecord confirmed = journal.read(address)
@@ -111,10 +127,24 @@ public final class PlanetChunkRestorePreflight {
                 preparedInfo.sections(),
                 preparedInfo.blockEntities(),
                 backupInfo.sections(),
-                backupInfo.blockEntities()
+                backupInfo.blockEntities(),
+                minecraftNativeNbtPayloadsVerified
         );
     }
 
+
+    private static void validateNativeNbt(
+            String artifactName, byte[] compressedNbt, PlanetChunkAddress address, int expectedDataVersion
+    ) throws IOException {
+        try {
+            PlanetChunkRestoreNativeNbtValidator.validate(compressedNbt, address, expectedDataVersion);
+        } catch (IOException | RuntimeException rejected) {
+            String reason = rejected.getMessage() == null
+                    ? rejected.getClass().getSimpleName() : rejected.getMessage();
+            throw new IOException("Minecraft native NBT validation rejected " + artifactName + ": " + reason,
+                    rejected);
+        }
+    }
 
     private static boolean isRecoveryInspectable(PlanetChunkRestoreTransactionJournal.State state) {
         return switch (state) {
@@ -141,7 +171,8 @@ public final class PlanetChunkRestorePreflight {
             int preparedSections,
             int preparedBlockEntities,
             int backupSections,
-            int backupBlockEntities
+            int backupBlockEntities,
+            int minecraftNativeNbtPayloadsVerified
     ) {
         public PreflightResult {
             Objects.requireNonNull(transactionId, "transactionId");
@@ -157,6 +188,7 @@ public final class PlanetChunkRestorePreflight {
                     || backupPayloadBytes <= 0 || backupFileBytes <= 0L
                     || preparedSections < 0 || preparedBlockEntities < 0
                     || backupSections < 0 || backupBlockEntities < 0
+                    || (minecraftNativeNbtPayloadsVerified != 0 && minecraftNativeNbtPayloadsVerified != 3)
                     || !sourceSha256.matches("[0-9a-f]{64}")
                     || !preparedSha256.matches("[0-9a-f]{64}")
                     || !backupSha256.matches("[0-9a-f]{64}")) {

@@ -198,6 +198,7 @@ class PlanetChunkRestoreRecoveryPreviewTest {
         assertEquals(expectedState, result.transaction().orElseThrow().state());
         assertEquals(PlanetChunkRestoreRecoveryPreview.ArtifactStatus.VERIFIED, result.artifactStatus());
         assertEquals(transaction.transactionId(), result.artifacts().orElseThrow().transactionId());
+        assertEquals(3, result.artifacts().orElseThrow().minecraftNativeNbtPayloadsVerified());
         assertArrayEquals(journalBefore, Files.readAllBytes(journalPath));
         assertArrayEquals(sourceBefore, Files.readAllBytes(sourcePath));
         assertArrayEquals(preparedBefore, Files.readAllBytes(preparedPath));

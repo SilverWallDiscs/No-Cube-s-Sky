@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.39.0] - 2026-12-22
+
+### Added
+- Added a detached Minecraft-native NBT validation pass using `NbtIo.readCompressed(InputStream)` for the source, prepared and rollback chunk payloads during recovery preview.
+- Runs the existing bounded parser first (128 MiB decompressed payload limit and bounded nesting) before invoking the native decoder.
+- Verifies native-decoded chunk coordinates, DataVersion, Status, sections and block_entities against transaction metadata and the bounded parser result.
+- Reports `minecraft-native-nbt=verified` and the count of three decoded artifacts in recovery preview.
+- Added tests for valid native decoding, coordinate/DataVersion mismatch, invalid Gzip and end-to-end decoding of all three transaction artifacts.
+
+### Safety
+- Native NBT decoding runs on detached byte arrays in the storage worker. It does not create a ProtoChunk, call ChunkSerializer.deserialize, access POI storage, alter the journal or mutate live chunks.
+- Successful NBT decoding is not authorization to resume APPLYING or execute rollback.
+
 ## [0.38.0] - 2026-12-22
 
 ### Added
