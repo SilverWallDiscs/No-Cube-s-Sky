@@ -8,6 +8,7 @@
 - Verifies native-decoded chunk coordinates, DataVersion, Status, sections and block_entities against transaction metadata and the bounded parser result.
 - Reports `minecraft-native-nbt=verified` and the count of three decoded artifacts in recovery preview.
 - Added tests for valid native decoding, coordinate/DataVersion mismatch, invalid Gzip and end-to-end decoding of all three transaction artifacts.
+- Added Loom's mapped Minecraft compile classpath to the JUnit runtime so automated tests can execute the native NBT decoder.
 
 ### Safety
 - Native NBT decoding runs on detached byte arrays in the storage worker. It does not create a ProtoChunk, call ChunkSerializer.deserialize, access POI storage, alter the journal or mutate live chunks.

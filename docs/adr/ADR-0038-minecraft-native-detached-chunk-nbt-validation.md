@@ -22,3 +22,8 @@ Add a second parser pass using Minecraft 1.20.1's native `NbtIo.readCompressed(I
 
 - Recovery preview now proves that Minecraft's NBT parser accepts each detached payload, in addition to the existing archive/provenance checks.
 - This is not full chunk deserialization or an application test; registry resolution, POI, entities, ticks, lighting and live-world effects remain future work.
+
+
+## Test runtime
+
+The Gradle JUnit test runtime includes Loom's mapped Minecraft compile classpath. This allows automated tests to execute the same native NBT reader used by the recovery worker instead of failing with a missing Minecraft class.

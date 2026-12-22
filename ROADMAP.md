@@ -916,12 +916,12 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Manifiesto persistente de chunks lógicos (0.15.0)
 
-- [x] Mantener la identidad lógica por universo, planeta y coordenadas de chunk.
-- [x] Persistir el inventario de chunks registrados mediante Overworld PersistentState.
-- [x] Excluir del manifiesto los slots temporales de Minecraft, que se reconstruirán en runtime.
-- [x] Validar versión de datos, UUID, duplicados, universo propietario y revisión al cargar.
-- [x] Añadir comandos /ncs storage, /ncs storage register y /ncs storage unregister.
-- [x] Añadir pruebas unitarias de inmutabilidad, aislamiento entre planetas, operaciones idempotentes y revisión.
+- [x] Mantener la identidad lógica por universo, planeta y coordenadas de chunk. [v0.15.0]
+- [x] Persistir el inventario de chunks registrados mediante Overworld PersistentState. [v0.15.0]
+- [x] Excluir del manifiesto los slots temporales de Minecraft, que se reconstruirán en runtime. [v0.15.0]
+- [x] Validar versión de datos, UUID, duplicados, universo propietario y revisión al cargar. [v0.15.0]
+- [x] Añadir comandos /ncs storage, /ncs storage register y /ncs storage unregister. [v0.15.0]
+- [x] Añadir pruebas unitarias de inmutabilidad, aislamiento entre planetas, operaciones idempotentes y revisión. [v0.15.0]
 - [ ] Implementar almacenamiento durable del payload NBT completo de cada chunk por identidad planetaria.
 - [ ] Persistir block entities, POI, lighting, heightmaps y entidades de chunks descargados.
 - [ ] Añadir journal/write-ahead log, checksums y recuperación ante cierre abrupto.
@@ -934,17 +934,17 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Archivo de snapshots NBT de chunks (0.16.0)
 
-- [x] Capturar en el hilo del servidor un chunk Overworld que ya esté cargado, sin forzar una carga.
-- [x] Utilizar el serializador nativo de Minecraft para obtener el NBT del chunk.
-- [x] Guardar una copia comprimida fuera de los archivos de región vanilla, direccionada por universo/planeta/chunk.
-- [x] Añadir un sobre binario versionado con identidad, coordenadas de origen, timestamp, longitud y SHA-256.
-- [x] Escribir mediante archivo temporal, forzar el contenido y reemplazar atómicamente cuando el sistema lo permite.
-- [x] Registrar /ncs storage snapshot y /ncs storage verify en el árbol Brigadier real y conectarlos al guardado/validación del archivo NBT.
-- [x] Añadir pruebas de round-trip, separación de identidad, reemplazo, integridad, truncamiento y límites.
+- [x] Capturar en el hilo del servidor un chunk Overworld que ya esté cargado, sin forzar una carga. [v0.16.0]
+- [x] Utilizar el serializador nativo de Minecraft para obtener el NBT del chunk. [v0.16.0]
+- [x] Guardar una copia comprimida fuera de los archivos de región vanilla, direccionada por universo/planeta/chunk. [v0.16.0]
+- [x] Añadir un sobre binario versionado con identidad, coordenadas de origen, timestamp, longitud y SHA-256. [v0.16.0]
+- [x] Escribir mediante archivo temporal, forzar el contenido y reemplazar atómicamente cuando el sistema lo permite. [v0.16.0]
+- [x] Registrar /ncs storage snapshot y /ncs storage verify en el árbol Brigadier real y conectarlos al guardado/validación del archivo NBT. [v0.16.0]
+- [x] Añadir pruebas de round-trip, separación de identidad, reemplazo, integridad, truncamiento y límites. [v0.16.0]
 - [ ] Capturar y almacenar POI y datos de entidades de los archivos entity-region por separado.
-- [x] Añadir un journal write-ahead por chunk lógico, con checksum propio y referencia al payload esperado.
-- [x] Escribir y forzar el journal antes del payload; comprobar el archivo resultante antes de registrar el chunk.
-- [x] Persistir el manifiesto mediante PersistentStateManager y añadir recuperación idempotente del chunk actual.
+- [x] Añadir un journal write-ahead por chunk lógico, con checksum propio y referencia al payload esperado. [v0.16.0]
+- [x] Escribir y forzar el journal antes del payload; comprobar el archivo resultante antes de registrar el chunk. [v0.16.0]
+- [x] Persistir el manifiesto mediante PersistentStateManager y añadir recuperación idempotente del chunk actual. [v0.16.0]
 - [ ] Integrar capturas incrementales con el ciclo real de guardado/descarga de chunks.
 - [ ] Implementar carga/restauración controlada de snapshots y validación contra versiones de datos.
 - [ ] Implementar remapeo físico, rollback y sincronización multijugador.
@@ -957,16 +957,16 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Journal write-ahead y recuperación de snapshots (0.17.0)
 
-- [x] Crear un registro binario por dirección lógica de chunk, separado por planeta y coordenadas.
-- [x] Incluir identidad, coordenadas de origen, timestamp, longitud y SHA-256 esperado del payload.
-- [x] Proteger el propio journal con checksum, tamaño fijo, validación estricta y escritura temporal con reemplazo atómico.
-- [x] Escribir el intent antes de modificar el archivo NBT del snapshot.
-- [x] Volver a leer y validar el snapshot escrito antes de modificar el manifiesto.
-- [x] Guardar explícitamente el PersistentStateManager del Overworld después de registrar el chunk.
-- [x] Añadir `/ncs storage recover` para validar el registro y reconciliar idempotentemente el manifiesto del chunk actual.
-- [x] Retener el último registro por chunk para permitir repetir la reconciliación si un guardado posterior se interrumpe.
-- [x] Añadir pruebas de round-trip, aislamiento, reemplazo, checksum del journal, truncamiento, identidad de universo y validación de metadatos.
-- [x] Automatizar el escaneo/replay de todos los journals durante el arranque del servidor en `0.18.0`, validando cada payload antes de tocar el manifiesto.
+- [x] Crear un registro binario por dirección lógica de chunk, separado por planeta y coordenadas. [v0.17.0]
+- [x] Incluir identidad, coordenadas de origen, timestamp, longitud y SHA-256 esperado del payload. [v0.17.0]
+- [x] Proteger el propio journal con checksum, tamaño fijo, validación estricta y escritura temporal con reemplazo atómico. [v0.17.0]
+- [x] Escribir el intent antes de modificar el archivo NBT del snapshot. [v0.17.0]
+- [x] Volver a leer y validar el snapshot escrito antes de modificar el manifiesto. [v0.17.0]
+- [x] Guardar explícitamente el PersistentStateManager del Overworld después de registrar el chunk. [v0.17.0]
+- [x] Añadir `/ncs storage recover` para validar el registro y reconciliar idempotentemente el manifiesto del chunk actual. [v0.17.0]
+- [x] Retener el último registro por chunk para permitir repetir la reconciliación si un guardado posterior se interrumpe. [v0.17.0]
+- [x] Añadir pruebas de round-trip, aislamiento, reemplazo, checksum del journal, truncamiento, identidad de universo y validación de metadatos. [v0.17.0]
+- [x] Automatizar el escaneo/replay de todos los journals durante el arranque del servidor en `0.18.0`, validando cada payload antes de tocar el manifiesto. [v0.17.0]
 - [ ] Integrar POI y datos de entidades de los archivos entity-region.
 - [ ] Implementar restauración controlada del NBT en chunks descargados y validación de data versions.
 - [ ] Añadir recuperación transaccional entre payload, POI, entidades y manifiesto.
@@ -976,13 +976,13 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Recuperación automática de snapshots al arrancar (0.18.0)
 
-- [x] Enumerar los journals de todos los planetas y chunks del universo guardado.
-- [x] Validar UUIDs de directorio, coordenadas canónicas, archivos regulares sin seguir enlaces simbólicos y checksums individuales.
-- [x] Aislar registros corruptos: un journal inválido no impide recuperar otros registros válidos.
-- [x] Verificar identidad, coordenadas de origen, timestamp, longitud y SHA-256 del payload antes de reconciliar el manifiesto.
-- [x] Registrar los chunks recuperables de forma idempotente y guardar el PersistentStateManager del Overworld una sola vez al finalizar el lote.
-- [x] Añadir resumen de recuperación al log del servidor y advertencias individuales para los archivos rechazados.
-- [x] Añadir pruebas unitarias de escaneo multi-planeta, orden determinista, archivos corruptos y directorios vacíos.
+- [x] Enumerar los journals de todos los planetas y chunks del universo guardado. [v0.18.0]
+- [x] Validar UUIDs de directorio, coordenadas canónicas, archivos regulares sin seguir enlaces simbólicos y checksums individuales. [v0.18.0]
+- [x] Aislar registros corruptos: un journal inválido no impide recuperar otros registros válidos. [v0.18.0]
+- [x] Verificar identidad, coordenadas de origen, timestamp, longitud y SHA-256 del payload antes de reconciliar el manifiesto. [v0.18.0]
+- [x] Registrar los chunks recuperables de forma idempotente y guardar el PersistentStateManager del Overworld una sola vez al finalizar el lote. [v0.18.0]
+- [x] Añadir resumen de recuperación al log del servidor y advertencias individuales para los archivos rechazados. [v0.18.0]
+- [x] Añadir pruebas unitarias de escaneo multi-planeta, orden determinista, archivos corruptos y directorios vacíos. [v0.18.0]
 - [ ] Probar el replay automático en un mundo real tras una salida abrupta y verificar que los chunks reaparecen en el manifiesto.
 - [ ] Confirmar en servidor dedicado que un journal corrupto no impide el arranque ni la recuperación de otros chunks.
 
@@ -990,13 +990,13 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Recuperación incremental por lotes (0.19.0)
 
-- [x] Convertir la recuperación automática en una sesión que conserva su cursor y contadores entre ticks.
-- [x] Ejecutar la verificación de payloads desde ServerTickEvents.END_SERVER_TICK, procesando como máximo un snapshot por tick.
-- [x] Mantener la validación de identidad, coordenadas, timestamp, tamaño y SHA-256 antes de registrar cada chunk.
-- [x] Conservar el guardado único del manifiesto al completar todos los registros verificados.
-- [x] Añadir progreso de recuperación con contadores de descubiertos, procesados, reconciliados, consistentes y rechazados.
-- [x] Añadir un cursor de lotes inmutable y determinista, con validación de tamaño y sin saltos ni duplicados.
-- [x] Añadir pruebas unitarias de límites por lote, orden, entradas vacías, tamaños inválidos e inmutabilidad.
+- [x] Convertir la recuperación automática en una sesión que conserva su cursor y contadores entre ticks. [v0.19.0]
+- [x] Ejecutar la verificación de payloads desde ServerTickEvents.END_SERVER_TICK, procesando como máximo un snapshot por tick. [v0.19.0]
+- [x] Mantener la validación de identidad, coordenadas, timestamp, tamaño y SHA-256 antes de registrar cada chunk. [v0.19.0]
+- [x] Conservar el guardado único del manifiesto al completar todos los registros verificados. [v0.19.0]
+- [x] Añadir progreso de recuperación con contadores de descubiertos, procesados, reconciliados, consistentes y rechazados. [v0.19.0]
+- [x] Añadir un cursor de lotes inmutable y determinista, con validación de tamaño y sin saltos ni duplicados. [v0.19.0]
+- [x] Añadir pruebas unitarias de límites por lote, orden, entradas vacías, tamaños inválidos e inmutabilidad. [v0.19.0]
 - [ ] Comprobar en un mundo con varios snapshots que la recuperación avanza a lo largo de varios ticks y termina correctamente.
 - [ ] Verificar que cerrar el servidor antes de completar el proceso permite repetir la recuperación en el siguiente arranque.
 - [ ] Medir el impacto de la recuperación sobre TPS con un conjunto grande de snapshots.
@@ -1005,12 +1005,12 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Verificación asíncrona de snapshots (0.20.0)
 
-- [x] Mover la lectura de payloads y el cálculo de SHA-256 a un trabajador de disco dedicado.
-- [x] Limitar a una sola verificación en vuelo para mantener una cola acotada.
-- [x] Mantener la aplicación de registros al manifiesto y el guardado de PersistentStateManager en el hilo del servidor.
-- [x] Evitar esperas activas: cada tick solo consulta si el trabajo anterior terminó y agenda el siguiente registro.
-- [x] Cancelar el trabajo pendiente y cerrar el ejecutor al apagar el servidor; los journals retenidos permiten reintentar en el siguiente inicio.
-- [x] Extraer el comparador journal/payload a una clase sin dependencias de Minecraft y probar digest, timestamp, coordenadas de origen y caso válido.
+- [x] Mover la lectura de payloads y el cálculo de SHA-256 a un trabajador de disco dedicado. [v0.20.0]
+- [x] Limitar a una sola verificación en vuelo para mantener una cola acotada. [v0.20.0]
+- [x] Mantener la aplicación de registros al manifiesto y el guardado de PersistentStateManager en el hilo del servidor. [v0.20.0]
+- [x] Evitar esperas activas: cada tick solo consulta si el trabajo anterior terminó y agenda el siguiente registro. [v0.20.0]
+- [x] Cancelar el trabajo pendiente y cerrar el ejecutor al apagar el servidor; los journals retenidos permiten reintentar en el siguiente inicio. [v0.20.0]
+- [x] Extraer el comparador journal/payload a una clase sin dependencias de Minecraft y probar digest, timestamp, coordenadas de origen y caso válido. [v0.20.0]
 - [ ] Comprobar en un mundo real que los payloads se verifican mientras el servidor sigue atendiendo jugadores y ticks.
 - [ ] Apagar el servidor durante una verificación y confirmar que la siguiente sesión vuelve a procesar el journal sin pérdida ni duplicados.
 - [ ] Medir TPS y tiempo total de recuperación con varios snapshots grandes.
@@ -1019,12 +1019,12 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Escaneo asíncrono del journal (0.21.0)
 
-- [x] Mover la enumeración de directorios por planeta y archivos `.txn` al trabajador de disco dedicado.
-- [x] Ejecutar en el trabajador el análisis de nombres, validación de UUID/coordenadas y lectura/verificación del checksum de cada journal.
-- [x] Recoger el resultado inmutable del escaneo únicamente después de que el Future haya terminado, sin bloquear el hilo del servidor.
-- [x] Mantener escaneo y verificación de payloads en un único trabajador secuencial y con concurrencia acotada.
-- [x] Contabilizar y registrar incidencias del escaneo desde el hilo principal; el trabajador no modifica PersistentState ni objetos del mundo.
-- [x] Exponer el estado del escaneo en progreso y añadir guardas CI para comprobar la ruta asíncrona.
+- [x] Mover la enumeración de directorios por planeta y archivos `.txn` al trabajador de disco dedicado. [v0.21.0]
+- [x] Ejecutar en el trabajador el análisis de nombres, validación de UUID/coordenadas y lectura/verificación del checksum de cada journal. [v0.21.0]
+- [x] Recoger el resultado inmutable del escaneo únicamente después de que el Future haya terminado, sin bloquear el hilo del servidor. [v0.21.0]
+- [x] Mantener escaneo y verificación de payloads en un único trabajador secuencial y con concurrencia acotada. [v0.21.0]
+- [x] Contabilizar y registrar incidencias del escaneo desde el hilo principal; el trabajador no modifica PersistentState ni objetos del mundo. [v0.21.0]
+- [x] Exponer el estado del escaneo en progreso y añadir guardas CI para comprobar la ruta asíncrona. [v0.21.0]
 - [ ] Probar con un mundo que contenga muchos journals y confirmar que el servidor continúa respondiendo durante el escaneo.
 - [ ] Apagar el servidor durante el escaneo y comprobar que los journals retenidos se vuelven a procesar al reiniciar.
 - [ ] Medir TPS, tiempo de escaneo y memoria máxima con un conjunto grande de registros.
@@ -1033,12 +1033,12 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Canalización de recuperación con memoria acotada (0.22.0)
 
-- [x] Añadir una API de escaneo streaming que emite registros y errores individuales sin acumular listas completas.
-- [x] Mantener la API de escaneo tradicional como colector ordenado para compatibilidad y pruebas existentes.
-- [x] Unificar escaneo del journal y verificación de payloads en el mismo trabajador secuencial.
-- [x] Publicar únicamente resultados compactos en una cola limitada a 32 eventos; el trabajador aplica back-pressure cuando se llena.
-- [x] Limitar a 8 resultados aplicados por tick y mantener los cambios/guardado del manifiesto en el hilo del servidor.
-- [x] Añadir contadores de cola y límites al progreso/log de recuperación, más guardas CI del pipeline.
+- [x] Añadir una API de escaneo streaming que emite registros y errores individuales sin acumular listas completas. [v0.22.0]
+- [x] Mantener la API de escaneo tradicional como colector ordenado para compatibilidad y pruebas existentes. [v0.22.0]
+- [x] Unificar escaneo del journal y verificación de payloads en el mismo trabajador secuencial. [v0.22.0]
+- [x] Publicar únicamente resultados compactos en una cola limitada a 32 eventos; el trabajador aplica back-pressure cuando se llena. [v0.22.0]
+- [x] Limitar a 8 resultados aplicados por tick y mantener los cambios/guardado del manifiesto en el hilo del servidor. [v0.22.0]
+- [x] Añadir contadores de cola y límites al progreso/log de recuperación, más guardas CI del pipeline. [v0.22.0]
 - [ ] Probar con cientos o miles de journals y confirmar que la memoria no crece con el total de registros.
 - [ ] Confirmar que el servidor continúa respondiendo durante el llenado/vaciado de la cola.
 - [ ] Apagar el servidor con la cola llena y confirmar que el siguiente arranque reintenta todos los journals retenidos.
@@ -1050,259 +1050,259 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Observabilidad de recuperación en ejecución (0.23.0)
 
-- [x] Añadir `/ncs storage recovery` para consultar el estado de la recuperación automática en curso.
-- [x] Mostrar contadores de registros descubiertos, procesados, reconciliados, consistentes y rechazados.
-- [x] Mostrar actividad del trabajador, ocupación/capacidad de la cola y límite de aplicación por tick.
-- [x] Mantener el comando estrictamente de solo lectura, sin acceso a archivos ni mutaciones del manifiesto.
-- [x] Permitir la consulta desde jugador y consola del servidor.
-- [x] Verificar en un servidor dedicado que el comando refleja cambios de progreso mientras se recuperan muchos snapshots.
-- [x] Confirmar que la consulta funciona con cola vacía, parcialmente llena y bajo back-pressure.
-- [x] Comprobar el mensaje cuando no hay recuperación activa y después de completar la recuperación.
+- [x] Añadir `/ncs storage recovery` para consultar el estado de la recuperación automática en curso. [v0.23.0]
+- [x] Mostrar contadores de registros descubiertos, procesados, reconciliados, consistentes y rechazados. [v0.23.0]
+- [x] Mostrar actividad del trabajador, ocupación/capacidad de la cola y límite de aplicación por tick. [v0.23.0]
+- [x] Mantener el comando estrictamente de solo lectura, sin acceso a archivos ni mutaciones del manifiesto. [v0.23.0]
+- [x] Permitir la consulta desde jugador y consola del servidor. [v0.23.0]
+- [x] Verificar en un servidor dedicado que el comando refleja cambios de progreso mientras se recuperan muchos snapshots. [v0.23.0]
+- [x] Confirmar que la consulta funciona con cola vacía, parcialmente llena y bajo back-pressure. [v0.23.0]
+- [x] Comprobar el mensaje cuando no hay recuperación activa y después de completar la recuperación. [v0.23.0]
 
 **Límite de 0.23.0:** la nueva interfaz solo expone métricas de la sesión en memoria; no cambia el formato de journal, el payload, el ritmo de recuperación ni la persistencia. No restaura NBT en chunks activos ni integra POI/entidades. La fase requiere pruebas manuales antes de cerrarse.
 
 ### Fase 4 — Commit asíncrono de snapshots (0.24.0)
 
-- [x] Mantener la serialización NBT del chunk vivo en el hilo del servidor, donde Minecraft permite acceder al estado del mundo.
-- [x] Mover la escritura del journal, escritura atómica del payload y lectura/verificación posterior a un trabajador de disco dedicado.
-- [x] Limitar el servicio a un commit en vuelo para evitar una cola no acotada de payloads grandes.
-- [x] Aplicar el registro al manifiesto y guardar PersistentState únicamente desde el hilo principal, después de recibir confirmación de disco.
-- [x] Retener el journal durante fallos y cancelaciones para que la recuperación al siguiente arranque pueda reconciliar transacciones incompletas.
-- [x] Añadir pruebas unitarias de commit completo, rechazo de payload inconsistente y reemplazo coherente de snapshot.
-- [x] Verificar dentro del juego que `/ncs storage snapshot` responde inmediatamente con el commit en cola y notifica al jugador al finalizar.
-- [x] Verificar que el servidor sigue atendiendo jugadores mientras se fuerza carga de disco durante un snapshot.
-- [x] Interrumpir el servidor durante el commit y comprobar el comportamiento del journal/payload en el siguiente arranque.
-- [x] Medir TPS y memoria con snapshots de distinto tamaño y confirmar que solo existe un commit simultáneo.
+- [x] Mantener la serialización NBT del chunk vivo en el hilo del servidor, donde Minecraft permite acceder al estado del mundo. [v0.24.0]
+- [x] Mover la escritura del journal, escritura atómica del payload y lectura/verificación posterior a un trabajador de disco dedicado. [v0.24.0]
+- [x] Limitar el servicio a un commit en vuelo para evitar una cola no acotada de payloads grandes. [v0.24.0]
+- [x] Aplicar el registro al manifiesto y guardar PersistentState únicamente desde el hilo principal, después de recibir confirmación de disco. [v0.24.0]
+- [x] Retener el journal durante fallos y cancelaciones para que la recuperación al siguiente arranque pueda reconciliar transacciones incompletas. [v0.24.0]
+- [x] Añadir pruebas unitarias de commit completo, rechazo de payload inconsistente y reemplazo coherente de snapshot. [v0.24.0]
+- [x] Verificar dentro del juego que `/ncs storage snapshot` responde inmediatamente con el commit en cola y notifica al jugador al finalizar. [v0.24.0]
+- [x] Verificar que el servidor sigue atendiendo jugadores mientras se fuerza carga de disco durante un snapshot. [v0.24.0]
+- [x] Interrumpir el servidor durante el commit y comprobar el comportamiento del journal/payload en el siguiente arranque. [v0.24.0]
+- [x] Medir TPS y memoria con snapshots de distinto tamaño y confirmar que solo existe un commit simultáneo. [v0.24.0]
 
 **Límite de 0.24.0:** la serialización NBT del chunk sigue siendo una operación del hilo del servidor; el acceso al mundo y al manifiesto permanece fuera del trabajador. Solo la parte de filesystem se ejecuta asíncronamente. La captura automática en unload, restauración NBT a chunks activos, sustitución de archivos region vanilla, POI y datos de entidades siguen pendientes.
 
 ### Fase 4 — Verificación manual asíncrona del snapshot (0.25.0)
 
-- [x] Mover la lectura del journal, lectura del payload y SHA-256 fuera del hilo del servidor para `/ncs storage verify`.
-- [x] Comparar identidad, coordenadas de origen, timestamp, tamaño y digest del payload contra el registro write-ahead.
-- [x] Devolver al hilo principal únicamente metadatos pequeños de verificación, sin retener el NBT comprimido en el resultado pendiente.
-- [x] Mantener el comando no bloqueante: informar que la verificación fue puesta en cola y notificar el resultado al completar.
-- [x] Serializar verificaciones y commits mediante el mismo trabajador de disco y rechazar operaciones simultáneas.
-- [x] Evitar verificaciones durante la recuperación automática inicial y cancelar el Future pendiente al apagar el servidor.
-- [x] Añadir tests de pareja journal/payload válida, journal ausente y snapshot reemplazado parcialmente/inconsistente.
-- [x] Comprobar en juego que `/ncs storage verify` devuelve inmediatamente el estado encolado.
-- [x] Verificar que el resultado final confirma `journal-matched=true` y conserva el estado del manifiesto.
-- [x] Corromper el payload o el journal y confirmar que la verificación rechaza la pareja sin modificar el manifiesto.
-- [x] Ejecutar verificación y snapshot consecutivos y confirmar que nunca se solapan operaciones.
+- [x] Mover la lectura del journal, lectura del payload y SHA-256 fuera del hilo del servidor para `/ncs storage verify`. [v0.25.0]
+- [x] Comparar identidad, coordenadas de origen, timestamp, tamaño y digest del payload contra el registro write-ahead. [v0.25.0]
+- [x] Devolver al hilo principal únicamente metadatos pequeños de verificación, sin retener el NBT comprimido en el resultado pendiente. [v0.25.0]
+- [x] Mantener el comando no bloqueante: informar que la verificación fue puesta en cola y notificar el resultado al completar. [v0.25.0]
+- [x] Serializar verificaciones y commits mediante el mismo trabajador de disco y rechazar operaciones simultáneas. [v0.25.0]
+- [x] Evitar verificaciones durante la recuperación automática inicial y cancelar el Future pendiente al apagar el servidor. [v0.25.0]
+- [x] Añadir tests de pareja journal/payload válida, journal ausente y snapshot reemplazado parcialmente/inconsistente. [v0.25.0]
+- [x] Comprobar en juego que `/ncs storage verify` devuelve inmediatamente el estado encolado. [v0.25.0]
+- [x] Verificar que el resultado final confirma `journal-matched=true` y conserva el estado del manifiesto. [v0.25.0]
+- [x] Corromper el payload o el journal y confirmar que la verificación rechaza la pareja sin modificar el manifiesto. [v0.25.0]
+- [x] Ejecutar verificación y snapshot consecutivos y confirmar que nunca se solapan operaciones. [v0.25.0]
 
 **Límite de 0.25.0:** la validación manual del journal/payload pasa al trabajador único, pero no restaura NBT en el chunk activo ni modifica el manifiesto. La serialización de chunks vivos y la aplicación de datos Minecraft continúan en el hilo del servidor. La recuperación automática conserva su propio trabajador y cola limitada.
 
 ### Fase 4 — Auditoría integral de snapshots (0.26.0)
 
-- [x] Añadir un auditor de solo lectura que procesa journals de forma streaming y valida cada payload asociado.
-- [x] Detectar journals válidos, incidencias de journal, parejas payload/journal inválidas y payloads ausentes.
-- [x] Recorrer los directorios de planetas sin materializar listas completas y detectar payloads huérfanos.
-- [x] Identificar rutas de payload malformadas, archivos temporales y entradas simbólicas inseguras sin seguir symlinks.
-- [x] Mantener toda la lectura/verificación de archivos en el trabajador de almacenamiento; el hilo del servidor solo recibe un resumen compacto.
-- [x] Añadir `/ncs storage audit` como comando asíncrono y estrictamente no destructivo.
-- [x] Rechazar auditorías concurrentes con snapshots/verificaciones y bloquearlas durante la recuperación automática inicial.
-- [x] Cancelar el Future de auditoría durante el apagado del servidor.
-- [x] Añadir pruebas unitarias de parejas válidas, payload corrupto, payload huérfano, payload ausente, rutas malformadas y symlinks.
-- [x] Probar `/ncs storage audit` en un mundo con varios planetas y snapshots válidos, y comparar los totales con los archivos reales.
-- [x] Corromper un payload y comprobar que se cuenta como pareja inválida sin alterar ningún archivo.
-- [x] Añadir un payload huérfano y un archivo temporal, y comprobar que ambos aparecen en el resumen.
-- [x] Confirmar que el servidor sigue respondiendo durante una auditoría de un archivo grande.
-- [x] Confirmar que la auditoría no crea, elimina ni modifica journals, payloads ni manifiestos.
+- [x] Añadir un auditor de solo lectura que procesa journals de forma streaming y valida cada payload asociado. [v0.26.0]
+- [x] Detectar journals válidos, incidencias de journal, parejas payload/journal inválidas y payloads ausentes. [v0.26.0]
+- [x] Recorrer los directorios de planetas sin materializar listas completas y detectar payloads huérfanos. [v0.26.0]
+- [x] Identificar rutas de payload malformadas, archivos temporales y entradas simbólicas inseguras sin seguir symlinks. [v0.26.0]
+- [x] Mantener toda la lectura/verificación de archivos en el trabajador de almacenamiento; el hilo del servidor solo recibe un resumen compacto. [v0.26.0]
+- [x] Añadir `/ncs storage audit` como comando asíncrono y estrictamente no destructivo. [v0.26.0]
+- [x] Rechazar auditorías concurrentes con snapshots/verificaciones y bloquearlas durante la recuperación automática inicial. [v0.26.0]
+- [x] Cancelar el Future de auditoría durante el apagado del servidor. [v0.26.0]
+- [x] Añadir pruebas unitarias de parejas válidas, payload corrupto, payload huérfano, payload ausente, rutas malformadas y symlinks. [v0.26.0]
+- [x] Probar `/ncs storage audit` en un mundo con varios planetas y snapshots válidos, y comparar los totales con los archivos reales. [v0.26.0]
+- [x] Corromper un payload y comprobar que se cuenta como pareja inválida sin alterar ningún archivo. [v0.26.0]
+- [x] Añadir un payload huérfano y un archivo temporal, y comprobar que ambos aparecen en el resumen. [v0.26.0]
+- [x] Confirmar que el servidor sigue respondiendo durante una auditoría de un archivo grande. [v0.26.0]
+- [x] Confirmar que la auditoría no crea, elimina ni modifica journals, payloads ni manifiestos. [v0.26.0]
 
 **Límite de 0.26.0:** la auditoría no repara ni elimina archivos; solo clasifica el estado del archivo y sus parejas journal/payload. La restauración de snapshots en chunks activos, el almacenamiento de POI y las regiones de entidades siguen fuera de este incremento.
 
 ### Fase 4 — Vista previa de reconciliación del manifiesto (0.27.0)
 
-- [x] Añadir un reconciliador de solo lectura que compara el manifiesto persistente con parejas journal/payload verificadas.
-- [x] Clasificar por separado las entradas del manifiesto que tienen snapshot verificable, las que no lo tienen y los snapshots verificados que faltan en el manifiesto.
-- [x] Excluir del conjunto de candidatos cualquier journal con payload ausente, corrupto o con metadatos/SHA-256 inconsistentes.
-- [x] Mantener el escaneo del journal y la verificación de cada payload en el trabajador de almacenamiento, usando recorrido streaming.
-- [x] Limitar las muestras de direcciones devueltas a cinco por categoría y no retener un inventario completo del archivo.
-- [x] Añadir `/ncs storage reconcile-preview`, asíncrono, con revisión del manifiesto y resumen explícito de solo lectura.
-- [x] Impedir operaciones de escritura/recuperación del manifiesto mientras la vista previa esté en curso; cancelar su Future al apagar el servidor.
-- [x] Añadir pruebas unitarias de estado consistente, candidatos válidos, entradas sin snapshot, payload corrupto, muestras acotadas y journal malformado.
-- [x] Extender CI para comprobar que la clase, el resultado y el comando están incluidos en el JAR.
-- [x] En un mundo de prueba con un snapshot ya registrado, ejecutar `/ncs storage reconcile-preview` y comprobar que aparece como coincidente, sin candidatos ni entradas faltantes.
-- [x] Crear un snapshot válido, retirar su entrada del manifiesto mediante `/ncs storage unregister` en ese chunk y comprobar que aparece como candidato, sin que el comando lo registre automáticamente.
-- [x] Registrar un chunk sin snapshot con `/ncs storage register` y comprobar que aparece como entrada sin snapshot verificable, sin sugerir su eliminación.
-- [x] Corromper un payload previamente válido y comprobar que no se ofrece como candidato; comparar con `/ncs storage audit`.
-- [x] Ejecutar la vista previa sobre un archivo de varios snapshots y confirmar que el servidor sigue respondiendo y que el manifiesto/journals/payloads no cambian.
+- [x] Añadir un reconciliador de solo lectura que compara el manifiesto persistente con parejas journal/payload verificadas. [v0.27.0]
+- [x] Clasificar por separado las entradas del manifiesto que tienen snapshot verificable, las que no lo tienen y los snapshots verificados que faltan en el manifiesto. [v0.27.0]
+- [x] Excluir del conjunto de candidatos cualquier journal con payload ausente, corrupto o con metadatos/SHA-256 inconsistentes. [v0.27.0]
+- [x] Mantener el escaneo del journal y la verificación de cada payload en el trabajador de almacenamiento, usando recorrido streaming. [v0.27.0]
+- [x] Limitar las muestras de direcciones devueltas a cinco por categoría y no retener un inventario completo del archivo. [v0.27.0]
+- [x] Añadir `/ncs storage reconcile-preview`, asíncrono, con revisión del manifiesto y resumen explícito de solo lectura. [v0.27.0]
+- [x] Impedir operaciones de escritura/recuperación del manifiesto mientras la vista previa esté en curso; cancelar su Future al apagar el servidor. [v0.27.0]
+- [x] Añadir pruebas unitarias de estado consistente, candidatos válidos, entradas sin snapshot, payload corrupto, muestras acotadas y journal malformado. [v0.27.0]
+- [x] Extender CI para comprobar que la clase, el resultado y el comando están incluidos en el JAR. [v0.27.0]
+- [x] En un mundo de prueba con un snapshot ya registrado, ejecutar `/ncs storage reconcile-preview` y comprobar que aparece como coincidente, sin candidatos ni entradas faltantes. [v0.27.0]
+- [x] Crear un snapshot válido, retirar su entrada del manifiesto mediante `/ncs storage unregister` en ese chunk y comprobar que aparece como candidato, sin que el comando lo registre automáticamente. [v0.27.0]
+- [x] Registrar un chunk sin snapshot con `/ncs storage register` y comprobar que aparece como entrada sin snapshot verificable, sin sugerir su eliminación. [v0.27.0]
+- [x] Corromper un payload previamente válido y comprobar que no se ofrece como candidato; comparar con `/ncs storage audit`. [v0.27.0]
+- [x] Ejecutar la vista previa sobre un archivo de varios snapshots y confirmar que el servidor sigue respondiendo y que el manifiesto/journals/payloads no cambian. [v0.27.0]
 
 **Límite de 0.27.0:** la vista previa solo cuenta y muestra muestras acotadas; no aplica altas ni bajas al manifiesto, no repara journals, no elimina payloads y no restaura datos NBT en chunks activos. Las decisiones de reparación automática y restauración continúan reservadas para fases posteriores.
 
 ### Fase 4 — Recuperación manual asíncrona de snapshots (0.28.0)
 
-- [x] Extraer la verificación de journal/payload de la recuperación manual a un servicio de almacenamiento independiente de Minecraft.
-- [x] Leer el registro journal y cargar/verificar el payload en el trabajador de disco dedicado.
-- [x] Devolver solo metadatos compactos y distinguir un journal ausente de un snapshot inválido.
-- [x] Mantener la actualización del manifiesto y su guardado persistente en el hilo del servidor, únicamente después de verificar correctamente el snapshot.
-- [x] Hacer que `/ncs storage recover` se encole de forma asíncrona y devuelva feedback inmediato.
-- [x] Bloquear recuperación durante el escaneo automático inicial y excluirla de otras operaciones de disco concurrentes.
-- [x] Cancelar la tarea pendiente durante el apagado del servidor.
-- [x] Añadir pruebas unitarias para parejas válidas, journal ausente, payload ausente, payload corrupto y snapshots no coincidentes.
-- [x] Extender CI para comprobar que el verificador está empaquetado y que el comando usa la ruta asíncrona.
-- [x] Con un snapshot válido ya registrado, ejecutar `/ncs storage recover`; debe confirmar que sigue consistente y no duplicar entradas ni aumentar la revisión innecesariamente.
-- [x] Retirar del manifiesto la entrada de un chunk que conserva un snapshot válido y ejecutar la recuperación; debe restaurar el registro y guardarlo.
-- [x] Ejecutar la recuperación en un chunk sin journal; debe indicar que no hay registro y dejar el manifiesto intacto.
-- [x] En una copia del mundo, corromper el payload de un snapshot y ejecutar la recuperación; debe rechazarlo y no actualizar el manifiesto.
-- [x] Ejecutar recuperación con un payload grande y comprobar que el servidor sigue respondiendo; verificar que el journal y el payload se conservan.
+- [x] Extraer la verificación de journal/payload de la recuperación manual a un servicio de almacenamiento independiente de Minecraft. [v0.28.0]
+- [x] Leer el registro journal y cargar/verificar el payload en el trabajador de disco dedicado. [v0.28.0]
+- [x] Devolver solo metadatos compactos y distinguir un journal ausente de un snapshot inválido. [v0.28.0]
+- [x] Mantener la actualización del manifiesto y su guardado persistente en el hilo del servidor, únicamente después de verificar correctamente el snapshot. [v0.28.0]
+- [x] Hacer que `/ncs storage recover` se encole de forma asíncrona y devuelva feedback inmediato. [v0.28.0]
+- [x] Bloquear recuperación durante el escaneo automático inicial y excluirla de otras operaciones de disco concurrentes. [v0.28.0]
+- [x] Cancelar la tarea pendiente durante el apagado del servidor. [v0.28.0]
+- [x] Añadir pruebas unitarias para parejas válidas, journal ausente, payload ausente, payload corrupto y snapshots no coincidentes. [v0.28.0]
+- [x] Extender CI para comprobar que el verificador está empaquetado y que el comando usa la ruta asíncrona. [v0.28.0]
+- [x] Con un snapshot válido ya registrado, ejecutar `/ncs storage recover`; debe confirmar que sigue consistente y no duplicar entradas ni aumentar la revisión innecesariamente. [v0.28.0]
+- [x] Retirar del manifiesto la entrada de un chunk que conserva un snapshot válido y ejecutar la recuperación; debe restaurar el registro y guardarlo. [v0.28.0]
+- [x] Ejecutar la recuperación en un chunk sin journal; debe indicar que no hay registro y dejar el manifiesto intacto. [v0.28.0]
+- [x] En una copia del mundo, corromper el payload de un snapshot y ejecutar la recuperación; debe rechazarlo y no actualizar el manifiesto. [v0.28.0]
+- [x] Ejecutar recuperación con un payload grande y comprobar que el servidor sigue respondiendo; verificar que el journal y el payload se conservan. [v0.28.0]
 
 **Límite de 0.28.0:** esta operación verifica y reconcilia únicamente la entrada del chunk actual en el manifiesto. No carga el NBT en el chunk vivo, no captura chunks automáticamente al descargarse y no maneja POI ni datos de entidades.
 
 ### Fase 4 — Seguimiento del ciclo de vida de chunks reales (0.29.0)
 
-- [x] Crear un adaptador de ciclo de vida independiente de Minecraft alrededor del índice bidireccional de chunks.
-- [x] Registrar bindings cuando un chunk entra al Overworld con el generador nativo de planeta cuadrado.
-- [x] Liberar el binding al descargar el chunk, validando la ranura esperada para ignorar callbacks obsoletos.
-- [x] Mantener una instancia del índice por mundo/servidor y limpiar su estado al finalizar el servidor.
-- [x] Mantener por ahora coordenadas lógicas y slots físicos iguales; no mover ni reescribir chunks.
-- [x] Añadir `/ncs storage mapping` para consultar cantidad de chunks activos y revisión del índice.
-- [x] Añadir pruebas unitarias para load/unload, idempotencia, slots reutilizados, colisiones e inmutabilidad del snapshot.
-- [x] Extender CI para verificar el adaptador, ambos eventos Fabric y el comando de diagnóstico.
-- [x] En un mundo con el preset Square Planet, ejecutar `/ncs storage mapping` al entrar y confirmar que muestra chunks activos.
-- [x] Alejarse lo suficiente para forzar descargas y comprobar que el contador baja al recibir eventos unload.
-- [x] Regresar a una zona descargada y comprobar que los bindings se recrean sin duplicados.
-- [x] Explorar con dos jugadores y verificar que el índice representa la unión de chunks activos sin colisiones.
-- [x] Reiniciar el servidor y confirmar que el índice runtime se reconstruye desde cero, sin alterar manifiestos ni payloads.
+- [x] Crear un adaptador de ciclo de vida independiente de Minecraft alrededor del índice bidireccional de chunks. [v0.29.0]
+- [x] Registrar bindings cuando un chunk entra al Overworld con el generador nativo de planeta cuadrado. [v0.29.0]
+- [x] Liberar el binding al descargar el chunk, validando la ranura esperada para ignorar callbacks obsoletos. [v0.29.0]
+- [x] Mantener una instancia del índice por mundo/servidor y limpiar su estado al finalizar el servidor. [v0.29.0]
+- [x] Mantener por ahora coordenadas lógicas y slots físicos iguales; no mover ni reescribir chunks. [v0.29.0]
+- [x] Añadir `/ncs storage mapping` para consultar cantidad de chunks activos y revisión del índice. [v0.29.0]
+- [x] Añadir pruebas unitarias para load/unload, idempotencia, slots reutilizados, colisiones e inmutabilidad del snapshot. [v0.29.0]
+- [x] Extender CI para verificar el adaptador, ambos eventos Fabric y el comando de diagnóstico. [v0.29.0]
+- [x] En un mundo con el preset Square Planet, ejecutar `/ncs storage mapping` al entrar y confirmar que muestra chunks activos. [v0.29.0]
+- [x] Alejarse lo suficiente para forzar descargas y comprobar que el contador baja al recibir eventos unload. [v0.29.0]
+- [x] Regresar a una zona descargada y comprobar que los bindings se recrean sin duplicados. [v0.29.0]
+- [x] Explorar con dos jugadores y verificar que el índice representa la unión de chunks activos sin colisiones. [v0.29.0]
+- [x] Reiniciar el servidor y confirmar que el índice runtime se reconstruye desde cero, sin alterar manifiestos ni payloads. [v0.29.0]
 
 **Límite de 0.29.0:** el índice solo refleja residencia de chunks del Overworld que usa el generador nativo del planeta cuadrado. El mapeo es temporal y sus coordenadas lógicas y físicas siguen siendo idénticas; no persiste NBT, no captura automáticamente al descargar, no restaura chunks y no habilita todavía varios planetas simultáneos.
 
 ### Fase 4 — Captura automática al descargar chunks registrados (0.30.0)
 
-- [x] Capturar el objeto WorldChunk directamente durante ServerChunkEvents.CHUNK_UNLOAD, mientras Fabric garantiza que todavía está presente en el mundo.
-- [x] Limitar la captura a chunks incluidos previamente en el manifiesto persistente; los chunks no registrados conservan exclusivamente el guardado vanilla.
-- [x] Reutilizar el formato NBT comprimido, el journal write-ahead y el committer verificado existentes.
-- [x] Mantener la serialización de Minecraft en el hilo del servidor y ejecutar journal/payload I/O en el worker dedicado.
-- [x] Acotar el worker a un hilo y una tarea en cola, con un máximo de dos snapshots retenidos y deduplicación por identidad lógica.
-- [x] Evitar capturas automáticas durante recuperación inicial u otra operación manual de almacenamiento.
-- [x] Añadir `/ncs storage auto-capture` para mostrar alcance, manifiesto, cola y límites actuales.
-- [x] Cancelar tareas pendientes al detener el servidor y conservar el journal para recuperación posterior cuando corresponda.
-- [x] Añadir pruebas unitarias de capacidad, duplicados, liberación/reintento e identidad entre planetas.
-- [x] Extender CI para validar la cola, la captura desde el evento unload, el comando y las clases empaquetadas.
-- [x] Registrar un chunk con `/ncs storage register`, modificar bloques y descargarlo; confirmar en el log el commit automático.
-- [x] Volver al chunk y ejecutar `/ncs storage verify`; comprobar que journal y payload coinciden con el último snapshot.
-- [x] Confirmar que un chunk no registrado no crea journal ni payload al descargarse.
-- [x] Provocar varias descargas seguidas y comprobar que la cola nunca supera 2/2; si se llena, confirmar que el guardado vanilla continúa.
-- [x] Reiniciar el servidor y ejecutar `/ncs storage audit`; confirmar que las capturas automáticas terminadas siguen siendo verificables.
+- [x] Capturar el objeto WorldChunk directamente durante ServerChunkEvents.CHUNK_UNLOAD, mientras Fabric garantiza que todavía está presente en el mundo. [v0.30.0]
+- [x] Limitar la captura a chunks incluidos previamente en el manifiesto persistente; los chunks no registrados conservan exclusivamente el guardado vanilla. [v0.30.0]
+- [x] Reutilizar el formato NBT comprimido, el journal write-ahead y el committer verificado existentes. [v0.30.0]
+- [x] Mantener la serialización de Minecraft en el hilo del servidor y ejecutar journal/payload I/O en el worker dedicado. [v0.30.0]
+- [x] Acotar el worker a un hilo y una tarea en cola, con un máximo de dos snapshots retenidos y deduplicación por identidad lógica. [v0.30.0]
+- [x] Evitar capturas automáticas durante recuperación inicial u otra operación manual de almacenamiento. [v0.30.0]
+- [x] Añadir `/ncs storage auto-capture` para mostrar alcance, manifiesto, cola y límites actuales. [v0.30.0]
+- [x] Cancelar tareas pendientes al detener el servidor y conservar el journal para recuperación posterior cuando corresponda. [v0.30.0]
+- [x] Añadir pruebas unitarias de capacidad, duplicados, liberación/reintento e identidad entre planetas. [v0.30.0]
+- [x] Extender CI para validar la cola, la captura desde el evento unload, el comando y las clases empaquetadas. [v0.30.0]
+- [x] Registrar un chunk con `/ncs storage register`, modificar bloques y descargarlo; confirmar en el log el commit automático. [v0.30.0]
+- [x] Volver al chunk y ejecutar `/ncs storage verify`; comprobar que journal y payload coinciden con el último snapshot. [v0.30.0]
+- [x] Confirmar que un chunk no registrado no crea journal ni payload al descargarse. [v0.30.0]
+- [x] Provocar varias descargas seguidas y comprobar que la cola nunca supera 2/2; si se llena, confirmar que el guardado vanilla continúa. [v0.30.0]
+- [x] Reiniciar el servidor y ejecutar `/ncs storage audit`; confirmar que las capturas automáticas terminadas siguen siendo verificables. [v0.30.0]
 
 **Límite de 0.30.0:** solo se capturan chunks del Overworld con el generador Square Planet que ya estén inscritos en el manifiesto. El snapshot se serializa en el hilo del servidor durante el evento unload; únicamente el commit de journal/payload corre en segundo plano. Si la cola está llena, se omite la copia del archivo de No Cube's Sky y se deja intacto el guardado vanilla. Esta versión no restaura NBT, no remapea físicamente chunks y no añade persistencia independiente para POI ni regiones de entidades.
 
 ### Fase 4 — Preflight NBT de restauración de snapshots (0.31.0)
 
-- [x] Leer el journal y el payload asociado en el trabajador de almacenamiento y validar identidad, origen, timestamp, tamaño y SHA-256.
-- [x] Descomprimir y analizar el NBT vanilla con un parser JDK acotado a 128 MiB, profundidad 64 y hasta 1.000.000 de elementos por colección.
-- [x] Verificar que xPos/zPos coinciden con las coordenadas de origen registradas por el journal.
-- [x] Validar DataVersion, Status y la lista NBT `sections` (minúscula, formato vanilla); contar `block_entities` cuando el campo está presente.
-- [x] Devolver únicamente metadatos compactos; no retener el NBT ni crear objetos Chunk.
-- [x] Añadir /ncs storage restore-preview como operación asíncrona, de solo lectura y mutuamente excluyente con las demás operaciones de snapshots.
-- [x] Cancelar el Future pendiente durante el apagado del servidor.
-- [x] Añadir tests de NBT válido, coordenadas incorrectas, campos requeridos ausentes, gzip inválido y journal/payload discordantes.
-- [x] Extender CI para verificar el inspector, su límite NBT y el comando.
-- [x] Capturar un snapshot real y ejecutar /ncs storage restore-preview; comprobar que muestra DataVersion, estado, secciones y block entities.
-- [x] Corromper una copia del payload o cambiar las coordenadas NBT y confirmar que el preflight la rechaza sin modificar archivos ni mundo.
-- [x] Ejecutar el preflight con un payload grande y confirmar que el servidor sigue respondiendo mientras el worker procesa el archivo.
-- [x] Comparar los tamaños y SHA-256 del journal/payload antes y después; deben permanecer idénticos.
-- [x] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable.
+- [x] Leer el journal y el payload asociado en el trabajador de almacenamiento y validar identidad, origen, timestamp, tamaño y SHA-256. [v0.31.0]
+- [x] Descomprimir y analizar el NBT vanilla con un parser JDK acotado a 128 MiB, profundidad 64 y hasta 1.000.000 de elementos por colección. [v0.31.0]
+- [x] Verificar que xPos/zPos coinciden con las coordenadas de origen registradas por el journal. [v0.31.0]
+- [x] Validar DataVersion, Status y la lista NBT `sections` (minúscula, formato vanilla); contar `block_entities` cuando el campo está presente. [v0.31.0]
+- [x] Devolver únicamente metadatos compactos; no retener el NBT ni crear objetos Chunk. [v0.31.0]
+- [x] Añadir /ncs storage restore-preview como operación asíncrona, de solo lectura y mutuamente excluyente con las demás operaciones de snapshots. [v0.31.0]
+- [x] Cancelar el Future pendiente durante el apagado del servidor. [v0.31.0]
+- [x] Añadir tests de NBT válido, coordenadas incorrectas, campos requeridos ausentes, gzip inválido y journal/payload discordantes. [v0.31.0]
+- [x] Extender CI para verificar el inspector, su límite NBT y el comando. [v0.31.0]
+- [x] Capturar un snapshot real y ejecutar /ncs storage restore-preview; comprobar que muestra DataVersion, estado, secciones y block entities. [v0.31.0]
+- [x] Corromper una copia del payload o cambiar las coordenadas NBT y confirmar que el preflight la rechaza sin modificar archivos ni mundo. [v0.31.0]
+- [x] Ejecutar el preflight con un payload grande y confirmar que el servidor sigue respondiendo mientras el worker procesa el archivo. [v0.31.0]
+- [x] Comparar los tamaños y SHA-256 del journal/payload antes y después; deben permanecer idénticos. [v0.31.0]
+- [x] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable. [v0.31.0]
 
 **Límite de 0.31.0:** este preflight demuestra integridad del journal/payload y estructura básica del NBT, pero no invoca ChunkSerializer.deserialize, DataFixer, POI storage ni Entity storage. No restaura bloques, block entities, entidades, ticks, heightmaps o iluminación en el mundo vivo. restore-applied=false siempre; la restauración transaccional se mantiene para una fase posterior.
 
 ### Fase 4 — Preparación de restauración con DataFixer (0.32.0)
 
-- [x] Revalidar journal, payload, coordenadas y NBT mediante el preflight acotado de 0.31.0 antes de iniciar cualquier conversión.
-- [x] Ejecutar `DataFixTypes.CHUNK` con el DataFixer de Minecraft para avanzar desde el DataVersion del snapshot al DataVersion actual del servidor.
-- [x] Rechazar snapshots de una versión futura; no intentar downgrade ni reinterpretar datos desconocidos.
-- [x] Comprobar después de DataFixer que coordenadas y campos estructurales esenciales del chunk siguen siendo válidos y que DataVersion coincide con el destino.
-- [x] Persistir el resultado como archivo preparado independiente bajo `.prepared-snapshots`, con formato versionado, identidad, versión origen/destino, digest del snapshot fuente, digest del NBT preparado y reemplazo atómico.
-- [x] Mantener el snapshot original y su journal sin cambios; el proceso no accede al mundo vivo ni restaura el chunk.
-- [x] Exponer `/ncs storage prepare-restore` como operación asíncrona, ejecutada en el worker de almacenamiento y mutuamente excluyente con otras operaciones de snapshots.
-- [x] Añadir cancelación al apagar el servidor y reportar versión origen/destino, hashes y ubicación del archivo preparado.
-- [x] Añadir pruebas de round-trip, procedencia, reemplazo de solo el archivo preparado, corrupción del payload, aislamiento de universo y rechazo de downgrade.
-- [x] Extender CI para verificar clases empaquetadas, comando y llamada a DataFixer.
-- [x] Capturar un snapshot real de un chunk modificado, ejecutar `/ncs storage prepare-restore` y comprobar que aparece el archivo `.ncr`.
-- [x] Comparar SHA-256 del `.ncp` y `.txn` antes/después; ambos deben permanecer idénticos.
-- [x] Ejecutar `/ncs storage restore-preview` y `/ncs storage verify` sobre el snapshot original después de preparar; ambos deben seguir aprobados.
-- [x] Ejecutar preparación dos veces y comprobar que solo se reemplaza el archivo preparado, sin crear temporales residuales ni alterar el original.
-- [x] Corromper una copia del snapshot o intentar preparar un DataVersion futuro; la operación debe rechazarse sin escribir un nuevo archivo preparado válido.
+- [x] Revalidar journal, payload, coordenadas y NBT mediante el preflight acotado de 0.31.0 antes de iniciar cualquier conversión. [v0.32.0]
+- [x] Ejecutar `DataFixTypes.CHUNK` con el DataFixer de Minecraft para avanzar desde el DataVersion del snapshot al DataVersion actual del servidor. [v0.32.0]
+- [x] Rechazar snapshots de una versión futura; no intentar downgrade ni reinterpretar datos desconocidos. [v0.32.0]
+- [x] Comprobar después de DataFixer que coordenadas y campos estructurales esenciales del chunk siguen siendo válidos y que DataVersion coincide con el destino. [v0.32.0]
+- [x] Persistir el resultado como archivo preparado independiente bajo `.prepared-snapshots`, con formato versionado, identidad, versión origen/destino, digest del snapshot fuente, digest del NBT preparado y reemplazo atómico. [v0.32.0]
+- [x] Mantener el snapshot original y su journal sin cambios; el proceso no accede al mundo vivo ni restaura el chunk. [v0.32.0]
+- [x] Exponer `/ncs storage prepare-restore` como operación asíncrona, ejecutada en el worker de almacenamiento y mutuamente excluyente con otras operaciones de snapshots. [v0.32.0]
+- [x] Añadir cancelación al apagar el servidor y reportar versión origen/destino, hashes y ubicación del archivo preparado. [v0.32.0]
+- [x] Añadir pruebas de round-trip, procedencia, reemplazo de solo el archivo preparado, corrupción del payload, aislamiento de universo y rechazo de downgrade. [v0.32.0]
+- [x] Extender CI para verificar clases empaquetadas, comando y llamada a DataFixer. [v0.32.0]
+- [x] Capturar un snapshot real de un chunk modificado, ejecutar `/ncs storage prepare-restore` y comprobar que aparece el archivo `.ncr`. [v0.32.0]
+- [x] Comparar SHA-256 del `.ncp` y `.txn` antes/después; ambos deben permanecer idénticos. [v0.32.0]
+- [x] Ejecutar `/ncs storage restore-preview` y `/ncs storage verify` sobre el snapshot original después de preparar; ambos deben seguir aprobados. [v0.32.0]
+- [x] Ejecutar preparación dos veces y comprobar que solo se reemplaza el archivo preparado, sin crear temporales residuales ni alterar el original. [v0.32.0]
+- [x] Corromper una copia del snapshot o intentar preparar un DataVersion futuro; la operación debe rechazarse sin escribir un nuevo archivo preparado válido. [v0.32.0]
 
 **Límite de 0.32.0:** prepara una copia NBT normalizada para la versión actual de Minecraft y conserva el snapshot de origen. No inserta la copia en un chunk, no escribe archivos de región vanilla y no aplica block entities, POI, entidades, ticks, heightmaps o iluminación. Tampoco constituye todavía una restauración transaccional ni habilita remapeo físico.
 
 ### Fase 4 — Plan transaccional de restauración de chunks (0.33.0)
 
-- [x] Añadir un journal binario durable por chunk lógico, con UUID de transacción, identidad, DataVersions, hashes de fuente/preparado y checksum del registro.
-- [x] Escribir el journal mediante archivo temporal, force y reemplazo atómico; rechazar enlaces simbólicos y registros malformados.
-- [x] Implementar una máquina de estados estricta: PLANNED → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK; validar estado esperado, ID de transacción y transiciones permitidas.
-- [x] Impedir crear otro plan mientras exista una transacción no terminal para el mismo chunk.
-- [x] Validar en un servicio independiente que el snapshot .ncp/.txn actual coincide con la procedencia del .ncr, incluidos identidad, hashes, DataVersions, coordenadas y estructura NBT.
-- [x] Crear el registro PLANNED solo después de verificar la pareja fuente/preparada; no abrir ni modificar el chunk vivo.
-- [x] Añadir /ncs storage restore-plan y /ncs storage restore-plan-status, con I/O en el worker dedicado y exclusión con otras operaciones de almacenamiento.
-- [x] Cancelar resultados pendientes al apagar el servidor.
-- [x] Añadir pruebas de plan correcto, snapshot fuente obsoleto, coordenadas discordantes, plan duplicado, transiciones inválidas, ID obsoleto, checksum y truncamiento.
-- [x] Extender CI para comprobar las nuevas clases empaquetadas y ambos comandos.
-- [x] Preparar un snapshot real con /ncs storage prepare-restore y crear el plan con /ncs storage restore-plan; comprobar state=PLANNED.
-- [x] Consultar /ncs storage restore-plan-status y confirmar que conserva el mismo UUID de transacción, estado y hashes después de reiniciar el servidor.
-- [x] Cambiar el snapshot fuente tras preparar una copia en un mundo de prueba y confirmar que la creación del plan rechaza el .ncr obsoleto.
-- [x] Ejecutar el plan dos veces sin cerrar la transacción; el segundo intento se rechaza y conserva el primer UUID.
-- [x] Confirmar que el chunk del mundo, su .ncp, .txn y .ncr no cambian al crear o consultar el plan.
+- [x] Añadir un journal binario durable por chunk lógico, con UUID de transacción, identidad, DataVersions, hashes de fuente/preparado y checksum del registro. [v0.33.0]
+- [x] Escribir el journal mediante archivo temporal, force y reemplazo atómico; rechazar enlaces simbólicos y registros malformados. [v0.33.0]
+- [x] Implementar una máquina de estados estricta: PLANNED → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK; validar estado esperado, ID de transacción y transiciones permitidas. [v0.33.0]
+- [x] Impedir crear otro plan mientras exista una transacción no terminal para el mismo chunk. [v0.33.0]
+- [x] Validar en un servicio independiente que el snapshot .ncp/.txn actual coincide con la procedencia del .ncr, incluidos identidad, hashes, DataVersions, coordenadas y estructura NBT. [v0.33.0]
+- [x] Crear el registro PLANNED solo después de verificar la pareja fuente/preparada; no abrir ni modificar el chunk vivo. [v0.33.0]
+- [x] Añadir /ncs storage restore-plan y /ncs storage restore-plan-status, con I/O en el worker dedicado y exclusión con otras operaciones de almacenamiento. [v0.33.0]
+- [x] Cancelar resultados pendientes al apagar el servidor. [v0.33.0]
+- [x] Añadir pruebas de plan correcto, snapshot fuente obsoleto, coordenadas discordantes, plan duplicado, transiciones inválidas, ID obsoleto, checksum y truncamiento. [v0.33.0]
+- [x] Extender CI para comprobar las nuevas clases empaquetadas y ambos comandos. [v0.33.0]
+- [x] Preparar un snapshot real con /ncs storage prepare-restore y crear el plan con /ncs storage restore-plan; comprobar state=PLANNED. [v0.33.0]
+- [x] Consultar /ncs storage restore-plan-status y confirmar que conserva el mismo UUID de transacción, estado y hashes después de reiniciar el servidor. [v0.33.0]
+- [x] Cambiar el snapshot fuente tras preparar una copia en un mundo de prueba y confirmar que la creación del plan rechaza el .ncr obsoleto. [v0.33.0]
+- [x] Ejecutar el plan dos veces sin cerrar la transacción; el segundo intento se rechaza y conserva el primer UUID. [v0.33.0]
+- [x] Confirmar que el chunk del mundo, su .ncp, .txn y .ncr no cambian al crear o consultar el plan. [v0.33.0]
 
 **Límite de 0.33.0:** registra una intención durable y verificable, pero no cambia el chunk vivo ni el archivo de región vanilla. La máquina de estados define transiciones para la futura aplicación/rollback, pero esta versión solo crea y consulta el estado PLANNED; no marca APPLYING, COMMITTED ni ROLLED_BACK.
 
 ### Fase 4 — Captura durable del respaldo de rollback (0.34.0)
 
-- [x] Serializar únicamente el chunk vivo ya cargado usando ChunkSerializer en el hilo del servidor; no forzar nuevas cargas ni descargar el chunk.
-- [x] Requerir un plan durable en estado PLANNED y vincular el respaldo al UUID exacto de esa transacción.
-- [x] Revalidar la procedencia del snapshot fuente y del .ncr preparado contra el journal de transacción antes de guardar un respaldo.
-- [x] Validar identidad NBT, coordenadas y DataVersion del chunk vivo; exigir coincidencia con targetDataVersion del plan.
-- [x] Persistir el respaldo bajo .restore-backups en un formato binario versionado, con SHA-256 del payload y checksum del envelope completo.
-- [x] Hacer escritura temporal con force y movimiento atómico; rechazar rutas simbólicas, archivos corruptos y el reemplazo de respaldos ya existentes para el mismo UUID.
-- [x] Añadir /ncs storage restore-backup y /ncs storage restore-backup-status; serialización en el hilo del servidor y verificación/escritura/lectura de disco en el worker dedicado.
-- [x] Mantener la transacción en PLANNED; la captura no avanza el estado ni modifica chunks, POI, entidades o archivos de región vanilla.
-- [x] Cancelar las tareas pendientes durante el apagado del servidor y mantener la exclusión mutua con otras operaciones de almacenamiento.
-- [x] Añadir tests de round-trip, checksum, truncamiento, identidad de transacción, universo ajeno, no sobrescritura, ausencia de plan, DataVersion discordante y artefacto preparado obsoleto.
-- [x] Extender CI para comprobar las clases del respaldo y ambos comandos.
-- [x] Con un plan PLANNED real y el chunk de destino cargado, ejecutar /ncs storage restore-backup; guarda un .nbk y muestra el mismo UUID del plan.
-- [x] Ejecutar /ncs storage restore-backup-status; devuelve status=verified, DataVersion, tamaño y SHA-256 coincidentes.
-- [x] Reiniciar el servidor y volver a ejecutar /ncs storage restore-backup-status; el respaldo sigue verificándose con el mismo UUID y hash.
-- [x] Repetir /ncs storage restore-backup para la misma transacción; rechaza el reemplazo y conserva exactamente el archivo original.
-- [x] Corromper una copia del .nbk o probar un plan con .ncr obsoleto/DataVersion discordante; la verificación/captura lo rechaza sin modificar el mundo ni el respaldo previo.
+- [x] Serializar únicamente el chunk vivo ya cargado usando ChunkSerializer en el hilo del servidor; no forzar nuevas cargas ni descargar el chunk. [v0.34.0]
+- [x] Requerir un plan durable en estado PLANNED y vincular el respaldo al UUID exacto de esa transacción. [v0.34.0]
+- [x] Revalidar la procedencia del snapshot fuente y del .ncr preparado contra el journal de transacción antes de guardar un respaldo. [v0.34.0]
+- [x] Validar identidad NBT, coordenadas y DataVersion del chunk vivo; exigir coincidencia con targetDataVersion del plan. [v0.34.0]
+- [x] Persistir el respaldo bajo .restore-backups en un formato binario versionado, con SHA-256 del payload y checksum del envelope completo. [v0.34.0]
+- [x] Hacer escritura temporal con force y movimiento atómico; rechazar rutas simbólicas, archivos corruptos y el reemplazo de respaldos ya existentes para el mismo UUID. [v0.34.0]
+- [x] Añadir /ncs storage restore-backup y /ncs storage restore-backup-status; serialización en el hilo del servidor y verificación/escritura/lectura de disco en el worker dedicado. [v0.34.0]
+- [x] Mantener la transacción en PLANNED; la captura no avanza el estado ni modifica chunks, POI, entidades o archivos de región vanilla. [v0.34.0]
+- [x] Cancelar las tareas pendientes durante el apagado del servidor y mantener la exclusión mutua con otras operaciones de almacenamiento. [v0.34.0]
+- [x] Añadir tests de round-trip, checksum, truncamiento, identidad de transacción, universo ajeno, no sobrescritura, ausencia de plan, DataVersion discordante y artefacto preparado obsoleto. [v0.34.0]
+- [x] Extender CI para comprobar las clases del respaldo y ambos comandos. [v0.34.0]
+- [x] Con un plan PLANNED real y el chunk de destino cargado, ejecutar /ncs storage restore-backup; guarda un .nbk y muestra el mismo UUID del plan. [v0.34.0]
+- [x] Ejecutar /ncs storage restore-backup-status; devuelve status=verified, DataVersion, tamaño y SHA-256 coincidentes. [v0.34.0]
+- [x] Reiniciar el servidor y volver a ejecutar /ncs storage restore-backup-status; el respaldo sigue verificándose con el mismo UUID y hash. [v0.34.0]
+- [x] Repetir /ncs storage restore-backup para la misma transacción; rechaza el reemplazo y conserva exactamente el archivo original. [v0.34.0]
+- [x] Corromper una copia del .nbk o probar un plan con .ncr obsoleto/DataVersion discordante; la verificación/captura lo rechaza sin modificar el mundo ni el respaldo previo. [v0.34.0]
 
 **Límite de 0.34.0:** crea y verifica una imagen de rollback del chunk actualmente cargado, pero no aplica el snapshot preparado. No cambia el estado PLANNED, no escribe regiones vanilla y todavía no restaura bloques, block entities, POI, entidades, ticks, heightmaps o iluminación. La aplicación transaccional y la recuperación real tras una interrupción siguen pendientes.
 
 ### Fase 4 — Preflight integral de los artefactos de restauración (0.35.0)
 
-- [x] Validar en una única operación el journal fuente, el payload .ncp, el snapshot preparado .ncr, el plan transaccional y el respaldo .nbk.
-- [x] Exigir estado PLANNED y comprobar que el UUID del respaldo coincide exactamente con el UUID del plan.
-- [x] Verificar identidad lógica, coordenadas NBT, DataVersions, procedencia y SHA-256 de los tres payloads.
-- [x] Revalidar el checksum del envelope del respaldo y la estructura NBT tanto del preparado como del rollback.
-- [x] Devolver solo metadatos compactos con tamaños, hashes, DataVersions, secciones y block entities; no retener NBT en el resultado.
-- [x] Añadir /ncs storage restore-preflight como operación de solo lectura y asíncrona en el worker dedicado.
-- [x] Mantener exclusión mutua con todas las operaciones de almacenamiento y cancelar el Future durante el apagado.
-- [x] Añadir tests para el caso válido, backup ausente, fuente/preparado obsoleto, backup corrupto y estado de transacción no permitido.
-- [x] Extender CI para comprobar la clase empaquetada, el handler y el comando.
-- [x] Crear un snapshot, preparar el NBT, crear el plan y capturar el rollback; ejecutar /ncs storage restore-preflight y confirmar transaction UUID y los tres hashes.
-- [x] Reiniciar el servidor y repetir /ncs storage restore-preflight; produce el mismo UUID y SHA-256 para fuente, preparado y respaldo.
-- [x] Retirar o renombrar el archivo .nbk en un mundo de prueba; el preflight lo rechaza sin crear archivos ni tocar el chunk.
-- [x] Corromper una copia del .ncr o del .nbk; el preflight detecta el hash/checksum incorrecto y no reporta chunk-nbt-inputs=verified.
-- [x] Mover la transacción fuera de PLANNED o cambiar la procedencia fuente; el preflight rechaza el conjunto y preserva todos los archivos.
+- [x] Validar en una única operación el journal fuente, el payload .ncp, el snapshot preparado .ncr, el plan transaccional y el respaldo .nbk. [v0.35.0]
+- [x] Exigir estado PLANNED y comprobar que el UUID del respaldo coincide exactamente con el UUID del plan. [v0.35.0]
+- [x] Verificar identidad lógica, coordenadas NBT, DataVersions, procedencia y SHA-256 de los tres payloads. [v0.35.0]
+- [x] Revalidar el checksum del envelope del respaldo y la estructura NBT tanto del preparado como del rollback. [v0.35.0]
+- [x] Devolver solo metadatos compactos con tamaños, hashes, DataVersions, secciones y block entities; no retener NBT en el resultado. [v0.35.0]
+- [x] Añadir /ncs storage restore-preflight como operación de solo lectura y asíncrona en el worker dedicado. [v0.35.0]
+- [x] Mantener exclusión mutua con todas las operaciones de almacenamiento y cancelar el Future durante el apagado. [v0.35.0]
+- [x] Añadir tests para el caso válido, backup ausente, fuente/preparado obsoleto, backup corrupto y estado de transacción no permitido. [v0.35.0]
+- [x] Extender CI para comprobar la clase empaquetada, el handler y el comando. [v0.35.0]
+- [x] Crear un snapshot, preparar el NBT, crear el plan y capturar el rollback; ejecutar /ncs storage restore-preflight y confirmar transaction UUID y los tres hashes. [v0.35.0]
+- [x] Reiniciar el servidor y repetir /ncs storage restore-preflight; produce el mismo UUID y SHA-256 para fuente, preparado y respaldo. [v0.35.0]
+- [x] Retirar o renombrar el archivo .nbk en un mundo de prueba; el preflight lo rechaza sin crear archivos ni tocar el chunk. [v0.35.0]
+- [x] Corromper una copia del .ncr o del .nbk; el preflight detecta el hash/checksum incorrecto y no reporta chunk-nbt-inputs=verified. [v0.35.0]
+- [x] Mover la transacción fuera de PLANNED o cambiar la procedencia fuente; el preflight rechaza el conjunto y preserva todos los archivos. [v0.35.0]
 
 **Límite de 0.35.0:** demuestra que los tres artefactos de NBT pertenecen a un mismo plan válido y están íntegros. No significa que la restauración completa esté lista: POI y regiones de entidades no están incluidas, no se aplica ChunkSerializer.deserialize, no se altera el chunk ni se avanza a APPLYING.
 
 ### Fase 4 — Autorización durable previa a la aplicación (0.36.0)
 
-- [x] Añadir el estado no terminal READY_TO_APPLY con código persistente nuevo, preservando los códigos de los estados anteriores.
-- [x] Restringir el grafo durable a PLANNED → READY_TO_APPLY → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK.
-- [x] Rechazar la transición directa PLANNED → APPLYING para impedir saltarse la barrera de validación y backup.
-- [x] Implementar PlanetChunkRestoreArmer, que ejecuta el preflight integral de fuente, preparado, plan y rollback antes de autorizar la transacción.
-- [x] Persistir READY_TO_APPLY únicamente tras validar todos los artefactos y usando el UUID y estado esperado del plan.
-- [x] Añadir /ncs storage restore-arm en el worker de almacenamiento, con exclusión mutua, mensajes de éxito/error y cancelación durante el apagado.
-- [x] Mostrar los hashes de fuente, preparado y backup junto al UUID y nuevo estado autorizado.
-- [x] Mantener la operación sin cambios en chunks, block entities, POI, entidades ni archivos de región vanilla.
-- [x] Añadir tests de autorización válida, backup ausente, preparado corrupto, doble autorización y estados fuera de secuencia.
-- [x] Extender CI para comprobar el nuevo estado, la clase empaquetada, ArmResult y el comando.
-- [x] Con los cuatro artefactos válidos, ejecutar /ncs storage restore-arm; debe mostrar el mismo UUID y state=READY_TO_APPLY.
-- [x] Ejecutar /ncs storage restore-plan-status y confirmar que READY_TO_APPLY queda guardado en el journal.
-- [x] Reiniciar el servidor y consultar el estado; READY_TO_APPLY debe persistir con el mismo UUID y hashes.
-- [x] Repetir /ncs storage restore-arm para esa misma transacción; debe rechazar la segunda autorización sin cambiar el UUID ni la fecha de actualización.
-- [x] Retirar/corromper el backup o el preparado antes de armar; el comando debe rechazar la autorización y conservar la transacción en PLANNED.
+- [x] Añadir el estado no terminal READY_TO_APPLY con código persistente nuevo, preservando los códigos de los estados anteriores. [v0.36.0]
+- [x] Restringir el grafo durable a PLANNED → READY_TO_APPLY → APPLYING → COMMITTED o ROLLBACK_REQUIRED → ROLLED_BACK. [v0.36.0]
+- [x] Rechazar la transición directa PLANNED → APPLYING para impedir saltarse la barrera de validación y backup. [v0.36.0]
+- [x] Implementar PlanetChunkRestoreArmer, que ejecuta el preflight integral de fuente, preparado, plan y rollback antes de autorizar la transacción. [v0.36.0]
+- [x] Persistir READY_TO_APPLY únicamente tras validar todos los artefactos y usando el UUID y estado esperado del plan. [v0.36.0]
+- [x] Añadir /ncs storage restore-arm en el worker de almacenamiento, con exclusión mutua, mensajes de éxito/error y cancelación durante el apagado. [v0.36.0]
+- [x] Mostrar los hashes de fuente, preparado y backup junto al UUID y nuevo estado autorizado. [v0.36.0]
+- [x] Mantener la operación sin cambios en chunks, block entities, POI, entidades ni archivos de región vanilla. [v0.36.0]
+- [x] Añadir tests de autorización válida, backup ausente, preparado corrupto, doble autorización y estados fuera de secuencia. [v0.36.0]
+- [x] Extender CI para comprobar el nuevo estado, la clase empaquetada, ArmResult y el comando. [v0.36.0]
+- [x] Con los cuatro artefactos válidos, ejecutar /ncs storage restore-arm; debe mostrar el mismo UUID y state=READY_TO_APPLY. [v0.36.0]
+- [x] Ejecutar /ncs storage restore-plan-status y confirmar que READY_TO_APPLY queda guardado en el journal. [v0.36.0]
+- [x] Reiniciar el servidor y consultar el estado; READY_TO_APPLY debe persistir con el mismo UUID y hashes. [v0.36.0]
+- [x] Repetir /ncs storage restore-arm para esa misma transacción; debe rechazar la segunda autorización sin cambiar el UUID ni la fecha de actualización. [v0.36.0]
+- [x] Retirar/corromper el backup o el preparado antes de armar; el comando debe rechazar la autorización y conservar la transacción en PLANNED. [v0.36.0]
 
 **Límite de 0.36.0:** READY_TO_APPLY es una autorización durable, no una restauración. No inicia APPLYING, no deserializa el NBT, no cambia el chunk vivo y no escribe regiones vanilla. POI, regiones de entidades y recuperación de una aplicación interrumpida siguen siendo trabajo futuro.
 
@@ -1310,38 +1310,58 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 ### Fase 4 — Clasificación de recuperación transaccional (0.37.0)
 
-- [x] Marcar como validadas las cinco pruebas manuales de 0.36.0 después de la confirmación del usuario.
-- [x] Añadir un clasificador de solo lectura para PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED, COMMITTED y ROLLED_BACK.
-- [x] Diferenciar un journal inexistente de un registro corrupto o incompatible.
-- [x] Exponer `/ncs storage restore-recovery-preview` para el chunk lógico actual.
-- [x] Ejecutar la lectura del journal en el worker acotado, con exclusión mutua y cancelación durante el apagado.
-- [x] Añadir pruebas para todos los estados, journal inexistente/corrupto y conservación byte a byte durante la consulta.
-- [x] Extender CI para verificar la clase empaquetada y el handler/comando.
-- [x] Con una transacción en PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe informar que aún no se ha iniciado la aplicación.
-- [x] Después de `restore-arm`, repetir la vista previa; debe identificar READY_TO_APPLY como autorizado pero todavía no aplicado.
-- [x] En una copia de prueba, avanzar una transacción a APPLYING y ejecutar la vista previa; debe marcarla como ambigua y nunca intentar reanudarla.
-- [x] En una copia de prueba, avanzar a ROLLBACK_REQUIRED; debe indicar que el respaldo debe verificarse antes de cualquier rollback.
-- [x] Repetir la consulta y comparar el journal antes/después; UUID, estado, timestamps y bytes deben permanecer idénticos.
+- [x] Marcar como validadas las cinco pruebas manuales de 0.36.0 después de la confirmación del usuario. [v0.37.0]
+- [x] Añadir un clasificador de solo lectura para PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED, COMMITTED y ROLLED_BACK. [v0.37.0]
+- [x] Diferenciar un journal inexistente de un registro corrupto o incompatible. [v0.37.0]
+- [x] Exponer `/ncs storage restore-recovery-preview` para el chunk lógico actual. [v0.37.0]
+- [x] Ejecutar la lectura del journal en el worker acotado, con exclusión mutua y cancelación durante el apagado. [v0.37.0]
+- [x] Añadir pruebas para todos los estados, journal inexistente/corrupto y conservación byte a byte durante la consulta. [v0.37.0]
+- [x] Extender CI para verificar la clase empaquetada y el handler/comando. [v0.37.0]
+- [x] Con una transacción en PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe informar que aún no se ha iniciado la aplicación. [v0.37.0]
+- [x] Después de `restore-arm`, repetir la vista previa; debe identificar READY_TO_APPLY como autorizado pero todavía no aplicado. [v0.37.0]
+- [x] En una copia de prueba, avanzar una transacción a APPLYING y ejecutar la vista previa; debe marcarla como ambigua y nunca intentar reanudarla. [v0.37.0]
+- [x] En una copia de prueba, avanzar a ROLLBACK_REQUIRED; debe indicar que el respaldo debe verificarse antes de cualquier rollback. [v0.37.0]
+- [x] Repetir la consulta y comparar el journal antes/después; UUID, estado, timestamps y bytes deben permanecer idénticos. [v0.37.0]
 
 **Límite de 0.37.0:** el clasificador consulta únicamente el journal `.rtx`. No verifica `.ncp`, `.ncr` ni `.nbk`, no inspecciona el chunk vivo y no declara recuperable un APPLYING o ROLLBACK_REQUIRED. No reanuda, no revierte y no modifica datos de Minecraft.
 
 
 ### Fase 4 — Revalidación de artefactos durante recuperación (0.38.0)
 
-- [x] Marcar como validadas las cinco pruebas manuales de 0.37.0 tras la confirmación del usuario.
-- [x] Reutilizar el preflight integral de fuente, preparado, plan y rollback sin limitarlo a PLANNED en la ruta de recuperación.
-- [x] Mantener `restore-preflight` y `restore-arm` restringidos a PLANNED para no cambiar las garantías de fases anteriores.
-- [x] Revalidar identidad, procedencia, coordenadas, DataVersions, NBT y SHA-256 de `.ncp`, `.ncr` y `.nbk` en PLANNED, READY_TO_APPLY, APPLYING y ROLLBACK_REQUIRED.
-- [x] Volver a leer el journal al finalizar y rechazar resultados si el UUID, estado o metadatos cambiaron durante el chequeo.
-- [x] Ampliar `restore-recovery-preview` para reportar `artifact-status=verified/rejected/not-checked` y mostrar hashes cuando la validación pasa.
-- [x] Conservar las transacciones y todos los archivos; la vista previa no realiza transiciones ni altera datos.
-- [x] Añadir tests para artefactos válidos en cada estado no terminal, backup ausente, preparado corrupto, estados terminales y conservación byte a byte.
-- [x] Extender CI para comprobar la revalidación y el nuevo resultado del comando.
-- [ ] En PLANNED, preparar snapshot/preparado/backup válidos y comprobar `artifact-status=verified` con sus tres SHA-256.
-- [ ] Repetir tras autorizar READY_TO_APPLY y confirmar que vuelve a validar los mismos artefactos.
-- [ ] En una copia de prueba, probar estados APPLYING y ROLLBACK_REQUIRED con archivos válidos; deben verificarse los artefactos, pero APPLYING debe continuar clasificado como ambiguo.
-- [ ] Retirar el `.nbk` de un estado READY_TO_APPLY; la vista previa debe informar `artifact-status=rejected` sin cambiar el estado ni el journal.
-- [ ] Corromper una copia del `.ncr` y repetir; debe rechazar el conjunto, conservar el chunk vivo y no modificar el source ni el journal.
-- [ ] Repetir la vista previa con todo válido; los hashes de source, prepared y backup deben coincidir y todos los bytes de los archivos deben permanecer idénticos.
+- [x] Marcar como validadas las cinco pruebas manuales de 0.37.0 tras la confirmación del usuario. [v0.38.0]
+- [x] Reutilizar el preflight integral de fuente, preparado, plan y rollback sin limitarlo a PLANNED en la ruta de recuperación. [v0.38.0]
+- [x] Mantener `restore-preflight` y `restore-arm` restringidos a PLANNED para no cambiar las garantías de fases anteriores. [v0.38.0]
+- [x] Revalidar identidad, procedencia, coordenadas, DataVersions, NBT y SHA-256 de `.ncp`, `.ncr` y `.nbk` en PLANNED, READY_TO_APPLY, APPLYING y ROLLBACK_REQUIRED. [v0.38.0]
+- [x] Volver a leer el journal al finalizar y rechazar resultados si el UUID, estado o metadatos cambiaron durante el chequeo. [v0.38.0]
+- [x] Ampliar `restore-recovery-preview` para reportar `artifact-status=verified/rejected/not-checked` y mostrar hashes cuando la validación pasa. [v0.38.0]
+- [x] Conservar las transacciones y todos los archivos; la vista previa no realiza transiciones ni altera datos. [v0.38.0]
+- [x] Añadir tests para artefactos válidos en cada estado no terminal, backup ausente, preparado corrupto, estados terminales y conservación byte a byte. [v0.38.0]
+- [x] Extender CI para comprobar la revalidación y el nuevo resultado del comando. [v0.38.0]
+- [x] En PLANNED, preparar snapshot/preparado/backup válidos y comprobar `artifact-status=verified` con sus tres SHA-256. [v0.38.0]
+- [x] Repetir tras autorizar READY_TO_APPLY y confirmar que vuelve a validar los mismos artefactos. [v0.38.0]
+- [x] En una copia de prueba, probar estados APPLYING y ROLLBACK_REQUIRED con archivos válidos; deben verificarse los artefactos, pero APPLYING debe continuar clasificado como ambiguo. [v0.38.0]
+- [x] Retirar el `.nbk` de un estado READY_TO_APPLY; la vista previa debe informar `artifact-status=rejected` sin cambiar el estado ni el journal. [v0.38.0]
+- [x] Corromper una copia del `.ncr` y repetir; debe rechazar el conjunto, conservar el chunk vivo y no modificar el source ni el journal. [v0.38.0]
+- [x] Repetir la vista previa con todo válido; los hashes de source, prepared y backup deben coincidir y todos los bytes de los archivos deben permanecer idénticos. [v0.38.0]
 
 **Límite de 0.38.0:** confirma integridad de los tres artefactos NBT vinculados a una transacción no terminal, pero no deserializa el chunk, no inspecciona POI ni regiones de entidades y no permite decidir si un APPLYING puede reanudarse con seguridad. No aplica restauración ni rollback.
+
+
+### Fase 4 — Decodificación NBT nativa de Minecraft para recuperación (0.39.0)
+
+- [x] Cerrar las cinco pruebas manuales de 0.38.0 después de la confirmación del usuario. [v0.39.0]
+- [x] Añadir PlanetChunkRestoreNativeNbtValidator con `NbtIo.readCompressed(InputStream)` de Minecraft 1.20.1. [v0.39.0]
+- [x] Ejecutar primero el parser acotado de 128 MiB y profundidad 64; solo después invocar el parser NBT nativo. [v0.39.0]
+- [x] Validar con el decoder nativo las coordenadas, DataVersion, Status, sections y block_entities de source, prepared y backup durante recovery preview. [v0.39.0]
+- [x] Mantener la decodificación fuera del acceso a mundo, sin crear ProtoChunk, sin invocar ChunkSerializer.deserialize y sin tocar POI. [v0.39.0]
+- [x] Informar `minecraft-native-nbt=verified` y el recuento de payloads decodificados en el comando. [v0.39.0]
+- [x] Añadir tests de decodificación válida, coordenadas incorrectas, DataVersion incorrecto, gzip inválido e integración de los tres artefactos. [v0.39.0]
+- [x] Incorporar el Minecraft mapped compileClasspath al runtime de JUnit para ejecutar el decoder nativo en tests. [v0.39.0]
+- [x] Extender CI para verificar la clase nativa, el uso de NbtIo, el mensaje y las pruebas. [v0.39.0]
+- [ ] En una transacción PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe mostrar `artifact-status=verified`, `minecraft-native-nbt=verified` y `3/3`.
+- [ ] Autorizar la misma transacción a READY_TO_APPLY y repetir; debe conservar UUID/estado y mostrar la verificación nativa 3/3.
+- [ ] En una copia de prueba, corromper el gzip del snapshot source o del preparado; la vista previa debe rechazarlo y no cambiar journal ni chunk.
+- [ ] En una copia de prueba, comprobar que un DataVersion que no coincide con el journal se rechaza, sin modificar ninguno de los cuatro archivos.
+- [ ] Repetir la consulta con los tres payloads válidos y comparar sus SHA-256 y el journal antes/después; todos deben permanecer idénticos.
+
+**Límite de 0.39.0:** el parser NBT nativo de Minecraft acepta los tres payloads de chunk separados, pero el mod no llama a `ChunkSerializer.deserialize`, no crea un `ProtoChunk`, no registra POI, no modifica chunks vivos ni escribe archivos de región vanilla. Esta fase valida decodificación NBT; no demuestra todavía que un chunk pueda aplicarse de forma segura.

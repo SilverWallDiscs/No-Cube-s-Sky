@@ -37,6 +37,9 @@ tasks.withType(JavaCompile).configureEach {
 }
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    // Loom exposes mapped Minecraft classes on main compileClasspath, not the default JUnit runtime.
+    // Include them so detached native NBT validation can be exercised by unit tests.
+    classpath += sourceSets.main.compileClasspath
 }
 java {
     sourceCompatibility = JavaVersion.VERSION_17
