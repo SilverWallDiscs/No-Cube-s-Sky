@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.28.0] - 2026-12-22
+
+### Changed
+- `/ncs storage recover` now queues journal and payload verification on the dedicated snapshot storage worker instead of reading and hashing files on the server thread.
+- The storage worker returns only compact verification metadata; compressed NBT is not retained in the pending command result.
+- The command reports immediately that recovery is queued, and the server-thread tick handler applies the verified chunk address to the persistent manifest and saves it only after successful verification.
+- A missing journal is reported as a non-error result and leaves the manifest untouched.
+- Manual recovery is blocked while startup recovery is active and remains mutually exclusive with snapshot commits, verification, archive audits and manifest previews.
+- Pending manual recovery is cancelled during server shutdown.
+
+### Tests
+- Added unit tests for valid recovery pairs, missing journals, missing payloads, corrupt payloads and journal/payload mismatches.
+
+### Notes
+- Recovery reconciles manifest identity only. It does not load archived NBT into a live Minecraft chunk.
+- Manual in-game performance and persistence checks remain required before closing this phase.
+
 ## [0.27.0] - 2026-12-21
 
 ### Added

@@ -20,6 +20,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotCommitter;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotArchiveAuditor;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotManifestReconciler;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecoveryVerifier;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -52,6 +53,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
@@ -69,6 +71,7 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotVerification pendingSnapshotVerification;
     private static PendingSnapshotAudit pendingSnapshotAudit;
     private static PendingSnapshotManifestPreview pendingSnapshotManifestPreview;
+    private static PendingSnapshotRecovery pendingSnapshotRecovery;
 
     @Override
     public void onInitialize() {
@@ -76,6 +79,7 @@ public final class NoCubesSky implements ModInitializer {
         PlanetTestRuntime.initialize();
         ServerTickEvents.END_WORLD_TICK.register(NoCubesSky::trackExploration);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            processPendingSnapshotRecovery();
             processPendingSnapshotManifestPreview();
             processPendingSnapshotAudit();
             processPendingSnapshotVerification();
@@ -188,6 +192,94 @@ public final class NoCubesSky implements ModInitializer {
         } catch (RuntimeException failure) {
             LOGGER.error("Unable to report snapshot archive audit result.", failure);
             notifySnapshotAuditFailure(pending, "Unable to report audit result: " + failure.getMessage());
+        }
+    }
+
+    private static void processPendingSnapshotRecovery() {
+        PendingSnapshotRecovery pending = pendingSnapshotRecovery;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotRecovery = null;
+
+        Optional<SnapshotPayloadVerifier.VerificationResult> verification;
+        try {
+            verification = pending.future().get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Manual snapshot recovery result collection was interrupted.", interrupted);
+            notifySnapshotRecoveryFailure(pending, "Recovery result collection was interrupted.");
+            return;
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.warn("Asynchronous manual snapshot recovery verification failed.",
+                    cause == null ? failure : cause);
+            notifySnapshotRecoveryFailure(pending,
+                    reason == null ? "Unknown snapshot verification error." : reason);
+            return;
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to collect manual snapshot recovery result.", failure);
+            notifySnapshotRecoveryFailure(pending,
+                    failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+            return;
+        }
+
+        if (verification.isEmpty()) {
+            String message = "Snapshot recovery not applied"
+                    + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                    + " | reason=journal-record-missing"
+                    + " | manifest-changed=false";
+            sendSnapshotRecoveryMessage(pending, message);
+            return;
+        }
+
+        SnapshotPayloadVerifier.VerificationResult result = verification.orElseThrow();
+        try {
+            PlanetChunkManifestSavedData manifest =
+                    PlanetChunkManifestSavedData.get(pending.world(), pending.universe());
+            boolean newlyRegistered = manifest.register(
+                    result.address().planetId(), result.address().chunkX(), result.address().chunkZ());
+            pending.world().getServer().getOverworld().getPersistentStateManager().save();
+
+            String message = "Snapshot journal reconciled"
+                    + " | planet=" + pending.planetName()
+                    + " | chunk=(" + result.address().chunkX() + "," + result.address().chunkZ() + ")"
+                    + " | payload=" + result.payloadBytes() + " bytes"
+                    + " | sha256=" + result.sha256()
+                    + " | manifest=" + (newlyRegistered ? "re-registered-and-saved" : "already-consistent")
+                    + " | journal=retained"
+                    + " | verification=completed-on-storage-worker";
+            sendSnapshotRecoveryMessage(pending, message);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Verified snapshot could not be persisted to the chunk manifest.", failure);
+            notifySnapshotRecoveryFailure(pending,
+                    "Payload verified, but manifest persistence failed; retained journal can be retried. "
+                            + failure.getMessage());
+        }
+    }
+
+    private static void sendSnapshotRecoveryMessage(PendingSnapshotRecovery pending, String message) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        } else {
+            LOGGER.info("{}", message);
+        }
+    }
+
+    private static void notifySnapshotRecoveryFailure(PendingSnapshotRecovery pending, String reason) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Snapshot recovery failed"
+                + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                + " | journal=retained"
+                + " | cause=" + reason;
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        } else {
+            LOGGER.warn("{}", message);
         }
     }
 
@@ -327,7 +419,7 @@ public final class NoCubesSky implements ModInitializer {
 
     private static boolean hasPendingSnapshotDiskOperation() {
         return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null
-                || pendingSnapshotManifestPreview != null;
+                || pendingSnapshotManifestPreview != null || pendingSnapshotRecovery != null;
     }
 
     private static void processPendingSnapshotCommit() {
@@ -403,6 +495,11 @@ public final class NoCubesSky implements ModInitializer {
         pendingSnapshotAudit = null;
         if (audit != null) {
             audit.future().cancel(true);
+        }
+        PendingSnapshotRecovery recovery = pendingSnapshotRecovery;
+        pendingSnapshotRecovery = null;
+        if (recovery != null) {
+            recovery.future().cancel(true);
         }
         PendingSnapshotManifestPreview manifestPreview = pendingSnapshotManifestPreview;
         pendingSnapshotManifestPreview = null;
@@ -1048,58 +1145,52 @@ public final class NoCubesSky implements ModInitializer {
         if (!requireOverworldStoragePlayer(source, player)) {
             return 0;
         }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before running manual recovery."
+            ));
+            return 0;
+        }
         if (hasPendingSnapshotDiskOperation()) {
             source.sendError(Text.literal(
                     "Another snapshot disk operation is already in progress. Wait for it to finish first."
             ));
             return 0;
         }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot disk worker is not available yet. Try again after server startup."));
+            return 0;
+        }
 
         ServerWorld world = player.getServerWorld();
         Universe universe = UniverseSavedData.get(world).universe();
         PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
         try {
-            PlanetChunkSnapshotJournal journal = getPlanetChunkSnapshotJournal(world, universe.id());
-            var recordResult = journal.read(address);
-            if (recordResult.isEmpty()) {
-                source.sendFeedback(() -> Text.literal(
-                        "No snapshot journal record exists for chunk=("
-                                + address.chunkX() + "," + address.chunkZ() + ")."
-                ), false);
-                return 1;
-            }
-
-            PlanetChunkSnapshotJournal.SnapshotRecord record = recordResult.orElseThrow();
-            PlanetChunkPayloadStore.StoredPayload stored =
-                    getPlanetChunkPayloadStore(world, universe.id()).load(address);
-            if (stored.sourceChunkX() != record.sourceChunkX()
-                    || stored.sourceChunkZ() != record.sourceChunkZ()
-                    || stored.capturedAtMillis() != record.capturedAtMillis()
-                    || stored.compressedNbt().length != record.payloadBytes()
-                    || !stored.sha256().equals(record.payloadSha256())) {
-                throw new IOException(
-                        "Archived payload does not match the journal intent; manifest was not changed."
-                );
-            }
-
-            PlanetChunkManifestSavedData manifest = PlanetChunkManifestSavedData.get(world, universe);
-            boolean newlyRegistered = manifest.register(address.planetId(), address.chunkX(), address.chunkZ());
-            world.getServer().getOverworld().getPersistentStateManager().save();
-
+            Future<Optional<SnapshotPayloadVerifier.VerificationResult>> future = executor.submit(
+                    () -> PlanetChunkSnapshotRecoveryVerifier.verify(archiveRoot, address)
+            );
+            pendingSnapshotRecovery = new PendingSnapshotRecovery(
+                    future, world, universe, address, universe.primaryPlanet().name(), player.getUuid()
+            );
             source.sendFeedback(() -> Text.literal(
-                    "Snapshot journal reconciled | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
-                            + " | sha256=" + record.payloadSha256()
-                            + " | manifest=" + (newlyRegistered ? "re-registered-and-saved" : "already-consistent")
-                            + " | journal=retained"
+                    "Manual snapshot recovery queued asynchronously"
+                            + " | planet=" + universe.primaryPlanet().name()
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | journal-and-payload-verification=queued"
+                            + " | manifest-update=awaiting-verification"
             ), false);
             return 1;
-        } catch (IOException | RuntimeException failure) {
+        } catch (RuntimeException failure) {
             source.sendError(Text.literal(
-                    "Snapshot recovery stopped without changing the manifest: " + failure.getMessage()
+                    "Manual snapshot recovery could not be queued. Cause: " + failure.getMessage()
             ));
             return 0;
         }
     }
+
 
     private static int auditPlanetChunkSnapshotArchive(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
@@ -1360,6 +1451,16 @@ public final class NoCubesSky implements ModInitializer {
             Future<PlanetChunkSnapshotArchiveAuditor.AuditResult> future,
             ServerWorld world,
             UUID universeId,
+            String planetName,
+            UUID playerId
+    ) {
+    }
+
+    private record PendingSnapshotRecovery(
+            Future<Optional<SnapshotPayloadVerifier.VerificationResult>> future,
+            ServerWorld world,
+            Universe universe,
+            PlanetChunkAddress address,
             String planetName,
             UUID playerId
     ) {

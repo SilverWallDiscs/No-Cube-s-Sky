@@ -86,6 +86,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotManifestReconciler.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecoveryVerifier.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotManifestReconciler$PreviewResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor$AuditResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotCommitter.class'
@@ -132,6 +133,9 @@ jobs:
           grep -Fq 'read-only=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkSnapshotManifestReconciler.preview(archiveRoot, manifestSnapshot)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'processPendingSnapshotManifestPreview()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'PlanetChunkSnapshotRecoveryVerifier.verify(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'processPendingSnapshotRecovery()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'recovery.future().cancel(true)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("reconcile-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'changes-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

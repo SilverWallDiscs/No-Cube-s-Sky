@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** el repositorio contiene una base Fabric para Minecraft 1.20.1 con worldgen periódico de planetas cuadrados, modelo y coordenadas de universo, descubrimientos y persistencia de chunks mediante manifiesto, snapshots comprimidos, journal write-ahead, recuperación, verificación, auditoría y vista previa de reconciliación. La fase `0.27.0` está implementada y pendiente de validación manual en juego. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico sigue pendiente.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, manifiesto de chunks y snapshots NBT con journal write-ahead, recuperación, verificación, auditoría y vista previa de reconciliación. La fase más reciente es `0.28.0`, que mueve la recuperación manual de snapshots al trabajador de disco y aplica el manifiesto en el hilo del servidor solo después de verificar el payload. La captura automática al descargar chunks, restauración NBT en chunks vivos, POI, entidades y recentrado físico siguen pendientes.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1122,10 +1122,29 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Impedir operaciones de escritura/recuperación del manifiesto mientras la vista previa esté en curso; cancelar su Future al apagar el servidor.
 - [x] Añadir pruebas unitarias de estado consistente, candidatos válidos, entradas sin snapshot, payload corrupto, muestras acotadas y journal malformado.
 - [x] Extender CI para comprobar que la clase, el resultado y el comando están incluidos en el JAR.
-- [ ] En un mundo de prueba con un snapshot ya registrado, ejecutar `/ncs storage reconcile-preview` y comprobar que aparece como coincidente, sin candidatos ni entradas faltantes.
-- [ ] Crear un snapshot válido, retirar su entrada del manifiesto mediante `/ncs storage unregister` en ese chunk y comprobar que aparece como candidato, sin que el comando lo registre automáticamente.
-- [ ] Registrar un chunk sin snapshot con `/ncs storage register` y comprobar que aparece como entrada sin snapshot verificable, sin sugerir su eliminación.
-- [ ] Corromper un payload previamente válido y comprobar que no se ofrece como candidato; comparar con `/ncs storage audit`.
-- [ ] Ejecutar la vista previa sobre un archivo de varios snapshots y confirmar que el servidor sigue respondiendo y que el manifiesto/journals/payloads no cambian.
+- [x] En un mundo de prueba con un snapshot ya registrado, ejecutar `/ncs storage reconcile-preview` y comprobar que aparece como coincidente, sin candidatos ni entradas faltantes.
+- [x] Crear un snapshot válido, retirar su entrada del manifiesto mediante `/ncs storage unregister` en ese chunk y comprobar que aparece como candidato, sin que el comando lo registre automáticamente.
+- [x] Registrar un chunk sin snapshot con `/ncs storage register` y comprobar que aparece como entrada sin snapshot verificable, sin sugerir su eliminación.
+- [x] Corromper un payload previamente válido y comprobar que no se ofrece como candidato; comparar con `/ncs storage audit`.
+- [x] Ejecutar la vista previa sobre un archivo de varios snapshots y confirmar que el servidor sigue respondiendo y que el manifiesto/journals/payloads no cambian.
 
 **Límite de 0.27.0:** la vista previa solo cuenta y muestra muestras acotadas; no aplica altas ni bajas al manifiesto, no repara journals, no elimina payloads y no restaura datos NBT en chunks activos. Las decisiones de reparación automática y restauración continúan reservadas para fases posteriores.
+
+### Fase 4 — Recuperación manual asíncrona de snapshots (0.28.0)
+
+- [x] Extraer la verificación de journal/payload de la recuperación manual a un servicio de almacenamiento independiente de Minecraft.
+- [x] Leer el registro journal y cargar/verificar el payload en el trabajador de disco dedicado.
+- [x] Devolver solo metadatos compactos y distinguir un journal ausente de un snapshot inválido.
+- [x] Mantener la actualización del manifiesto y su guardado persistente en el hilo del servidor, únicamente después de verificar correctamente el snapshot.
+- [x] Hacer que `/ncs storage recover` se encole de forma asíncrona y devuelva feedback inmediato.
+- [x] Bloquear recuperación durante el escaneo automático inicial y excluirla de otras operaciones de disco concurrentes.
+- [x] Cancelar la tarea pendiente durante el apagado del servidor.
+- [x] Añadir pruebas unitarias para parejas válidas, journal ausente, payload ausente, payload corrupto y snapshots no coincidentes.
+- [x] Extender CI para comprobar que el verificador está empaquetado y que el comando usa la ruta asíncrona.
+- [ ] Con un snapshot válido ya registrado, ejecutar `/ncs storage recover`; debe confirmar que sigue consistente y no duplicar entradas ni aumentar la revisión innecesariamente.
+- [ ] Retirar del manifiesto la entrada de un chunk que conserva un snapshot válido y ejecutar la recuperación; debe restaurar el registro y guardarlo.
+- [ ] Ejecutar la recuperación en un chunk sin journal; debe indicar que no hay registro y dejar el manifiesto intacto.
+- [ ] En una copia del mundo, corromper el payload de un snapshot y ejecutar la recuperación; debe rechazarlo y no actualizar el manifiesto.
+- [ ] Ejecutar recuperación con un payload grande y comprobar que el servidor sigue respondiendo; verificar que el journal y el payload se conservan.
+
+**Límite de 0.28.0:** esta operación verifica y reconcilia únicamente la entrada del chunk actual en el manifiesto. No carga el NBT en el chunk vivo, no captura chunks automáticamente al descargarse y no maneja POI ni datos de entidades.
