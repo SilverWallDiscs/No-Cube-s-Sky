@@ -1317,10 +1317,31 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Ejecutar la lectura del journal en el worker acotado, con exclusión mutua y cancelación durante el apagado.
 - [x] Añadir pruebas para todos los estados, journal inexistente/corrupto y conservación byte a byte durante la consulta.
 - [x] Extender CI para verificar la clase empaquetada y el handler/comando.
-- [ ] Con una transacción en PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe informar que aún no se ha iniciado la aplicación.
-- [ ] Después de `restore-arm`, repetir la vista previa; debe identificar READY_TO_APPLY como autorizado pero todavía no aplicado.
-- [ ] En una copia de prueba, avanzar una transacción a APPLYING y ejecutar la vista previa; debe marcarla como ambigua y nunca intentar reanudarla.
-- [ ] En una copia de prueba, avanzar a ROLLBACK_REQUIRED; debe indicar que el respaldo debe verificarse antes de cualquier rollback.
-- [ ] Repetir la consulta y comparar el journal antes/después; UUID, estado, timestamps y bytes deben permanecer idénticos.
+- [x] Con una transacción en PLANNED, ejecutar `/ncs storage restore-recovery-preview`; debe informar que aún no se ha iniciado la aplicación.
+- [x] Después de `restore-arm`, repetir la vista previa; debe identificar READY_TO_APPLY como autorizado pero todavía no aplicado.
+- [x] En una copia de prueba, avanzar una transacción a APPLYING y ejecutar la vista previa; debe marcarla como ambigua y nunca intentar reanudarla.
+- [x] En una copia de prueba, avanzar a ROLLBACK_REQUIRED; debe indicar que el respaldo debe verificarse antes de cualquier rollback.
+- [x] Repetir la consulta y comparar el journal antes/después; UUID, estado, timestamps y bytes deben permanecer idénticos.
 
 **Límite de 0.37.0:** el clasificador consulta únicamente el journal `.rtx`. No verifica `.ncp`, `.ncr` ni `.nbk`, no inspecciona el chunk vivo y no declara recuperable un APPLYING o ROLLBACK_REQUIRED. No reanuda, no revierte y no modifica datos de Minecraft.
+
+
+### Fase 4 — Revalidación de artefactos durante recuperación (0.38.0)
+
+- [x] Marcar como validadas las cinco pruebas manuales de 0.37.0 tras la confirmación del usuario.
+- [x] Reutilizar el preflight integral de fuente, preparado, plan y rollback sin limitarlo a PLANNED en la ruta de recuperación.
+- [x] Mantener `restore-preflight` y `restore-arm` restringidos a PLANNED para no cambiar las garantías de fases anteriores.
+- [x] Revalidar identidad, procedencia, coordenadas, DataVersions, NBT y SHA-256 de `.ncp`, `.ncr` y `.nbk` en PLANNED, READY_TO_APPLY, APPLYING y ROLLBACK_REQUIRED.
+- [x] Volver a leer el journal al finalizar y rechazar resultados si el UUID, estado o metadatos cambiaron durante el chequeo.
+- [x] Ampliar `restore-recovery-preview` para reportar `artifact-status=verified/rejected/not-checked` y mostrar hashes cuando la validación pasa.
+- [x] Conservar las transacciones y todos los archivos; la vista previa no realiza transiciones ni altera datos.
+- [x] Añadir tests para artefactos válidos en cada estado no terminal, backup ausente, preparado corrupto, estados terminales y conservación byte a byte.
+- [x] Extender CI para comprobar la revalidación y el nuevo resultado del comando.
+- [ ] En PLANNED, preparar snapshot/preparado/backup válidos y comprobar `artifact-status=verified` con sus tres SHA-256.
+- [ ] Repetir tras autorizar READY_TO_APPLY y confirmar que vuelve a validar los mismos artefactos.
+- [ ] En una copia de prueba, probar estados APPLYING y ROLLBACK_REQUIRED con archivos válidos; deben verificarse los artefactos, pero APPLYING debe continuar clasificado como ambiguo.
+- [ ] Retirar el `.nbk` de un estado READY_TO_APPLY; la vista previa debe informar `artifact-status=rejected` sin cambiar el estado ni el journal.
+- [ ] Corromper una copia del `.ncr` y repetir; debe rechazar el conjunto, conservar el chunk vivo y no modificar el source ni el journal.
+- [ ] Repetir la vista previa con todo válido; los hashes de source, prepared y backup deben coincidir y todos los bytes de los archivos deben permanecer idénticos.
+
+**Límite de 0.38.0:** confirma integridad de los tres artefactos NBT vinculados a una transacción no terminal, pero no deserializa el chunk, no inspecciona POI ni regiones de entidades y no permite decidir si un APPLYING puede reanudarse con seguridad. No aplica restauración ni rollback.

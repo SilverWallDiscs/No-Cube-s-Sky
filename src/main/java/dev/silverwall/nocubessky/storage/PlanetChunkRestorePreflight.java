@@ -14,6 +14,21 @@ public final class PlanetChunkRestorePreflight {
     }
 
     public static PreflightResult inspect(Path archiveRoot, PlanetChunkAddress address) throws IOException {
+        return inspect(archiveRoot, address, false);
+    }
+
+    /**
+     * Revalidates all restore inputs for a non-terminal transaction during a recovery preview.
+     * Unlike the arming preflight, this permits later durable states but never changes them.
+     */
+    public static PreflightResult inspectForRecovery(Path archiveRoot, PlanetChunkAddress address)
+            throws IOException {
+        return inspect(archiveRoot, address, true);
+    }
+
+    private static PreflightResult inspect(
+            Path archiveRoot, PlanetChunkAddress address, boolean recoveryInspection
+    ) throws IOException {
         Objects.requireNonNull(archiveRoot, "archiveRoot");
         Objects.requireNonNull(address, "address");
 
@@ -21,7 +36,11 @@ public final class PlanetChunkRestorePreflight {
                 new PlanetChunkRestoreTransactionJournal(archiveRoot, address.universeId());
         PlanetChunkRestoreTransactionJournal.TransactionRecord transaction = journal.read(address)
                 .orElseThrow(() -> new IOException("Durable restore transaction is missing."));
-        if (transaction.state() != PlanetChunkRestoreTransactionJournal.State.PLANNED) {
+        if (recoveryInspection) {
+            if (!isRecoveryInspectable(transaction.state())) {
+                throw new IOException("Recovery artifact preflight requires a non-terminal transaction state.");
+            }
+        } else if (transaction.state() != PlanetChunkRestoreTransactionJournal.State.PLANNED) {
             throw new IOException("Restore preflight requires a transaction in PLANNED state.");
         }
 
@@ -68,6 +87,12 @@ public final class PlanetChunkRestorePreflight {
             throw new IOException("Rollback backup NBT DataVersion does not match its envelope or transaction.");
         }
 
+        PlanetChunkRestoreTransactionJournal.TransactionRecord confirmed = journal.read(address)
+                .orElseThrow(() -> new IOException("Restore transaction disappeared during artifact preflight."));
+        if (!confirmed.equals(transaction)) {
+            throw new IOException("Restore transaction changed while its artifacts were being validated.");
+        }
+
         return new PreflightResult(
                 transaction.transactionId(),
                 transaction.state(),
@@ -88,6 +113,14 @@ public final class PlanetChunkRestorePreflight {
                 backupInfo.sections(),
                 backupInfo.blockEntities()
         );
+    }
+
+
+    private static boolean isRecoveryInspectable(PlanetChunkRestoreTransactionJournal.State state) {
+        return switch (state) {
+            case PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED -> true;
+            case COMMITTED, ROLLED_BACK -> false;
+        };
     }
 
     public record PreflightResult(
@@ -117,7 +150,7 @@ public final class PlanetChunkRestorePreflight {
             Objects.requireNonNull(sourceSha256, "sourceSha256");
             Objects.requireNonNull(preparedSha256, "preparedSha256");
             Objects.requireNonNull(backupSha256, "backupSha256");
-            if (state != PlanetChunkRestoreTransactionJournal.State.PLANNED
+            if (!isRecoveryInspectable(state)
                     || sourceDataVersion <= 0 || targetDataVersion < sourceDataVersion
                     || sourcePayloadBytes <= 0 || sourceFileBytes <= 0L
                     || preparedPayloadBytes <= 0 || preparedFileBytes <= 0L

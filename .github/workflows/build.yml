@@ -101,7 +101,12 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreview$RecoveryResult.class'
           grep -Fq 'CommandManager.literal("restore-recovery-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkRestoreRecoveryPreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
-          grep -Fq 'journal-only=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'artifact-status=' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreview$ArtifactStatus.class'
+          grep -Fq 'PlanetChunkRestorePreflight.inspectForRecovery(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreview.java
+          grep -Fq 'artifacts-revalidated=' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'Restore transaction changed while its artifacts were being validated.' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkRestorePreflight.java
+          grep -Fq 'verifiesAllThreeArtifactsForEveryNonTerminalStateWithoutChangingJournal' src/test/java/dev/silverwall/nocubessky/storage/PlanetChunkRestoreRecoveryPreviewTest.java
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkRestoreArmer\$ArmResult.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'

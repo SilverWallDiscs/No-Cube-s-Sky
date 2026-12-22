@@ -7,7 +7,8 @@ import java.util.Optional;
 
 /**
  * Read-only classification of a durable restore transaction after a restart.
- * This intentionally inspects the journal only; it does not validate payloads or change world data.
+ * The preview revalidates source, prepared and rollback artifacts for non-terminal records.
+ * It never changes the journal or world data.
  */
 public final class PlanetChunkRestoreRecoveryPreview {
     private PlanetChunkRestoreRecoveryPreview() {
@@ -22,7 +23,26 @@ public final class PlanetChunkRestoreRecoveryPreview {
         RecoveryStatus status = transaction
                 .map(record -> RecoveryStatus.forState(record.state()))
                 .orElse(RecoveryStatus.NO_TRANSACTION);
-        return new RecoveryResult(address, transaction, status);
+        Optional<PlanetChunkRestorePreflight.PreflightResult> artifacts = Optional.empty();
+        Optional<String> artifactFailure = Optional.empty();
+        if (transaction.isPresent() && requiresArtifactValidation(transaction.orElseThrow().state())) {
+            try {
+                artifacts = Optional.of(PlanetChunkRestorePreflight.inspectForRecovery(archiveRoot, address));
+            } catch (IOException | RuntimeException failure) {
+                String reason = failure.getMessage();
+                artifactFailure = Optional.of(reason == null || reason.isBlank()
+                        ? failure.getClass().getSimpleName() : reason);
+            }
+        }
+        return new RecoveryResult(address, transaction, status, artifacts, artifactFailure);
+    }
+
+
+    private static boolean requiresArtifactValidation(PlanetChunkRestoreTransactionJournal.State state) {
+        return switch (state) {
+            case PLANNED, READY_TO_APPLY, APPLYING, ROLLBACK_REQUIRED -> true;
+            case COMMITTED, ROLLED_BACK -> false;
+        };
     }
 
     public enum RecoveryStatus {
@@ -65,21 +85,61 @@ public final class PlanetChunkRestoreRecoveryPreview {
         }
     }
 
+    public enum ArtifactStatus {
+        NOT_CHECKED("not-checked"),
+        VERIFIED("verified"),
+        REJECTED("rejected");
+
+        private final String code;
+
+        ArtifactStatus(String code) {
+            this.code = code;
+        }
+
+        public String code() {
+            return code;
+        }
+    }
+
     public record RecoveryResult(
             PlanetChunkAddress address,
             Optional<PlanetChunkRestoreTransactionJournal.TransactionRecord> transaction,
-            RecoveryStatus status
+            RecoveryStatus status,
+            Optional<PlanetChunkRestorePreflight.PreflightResult> artifacts,
+            Optional<String> artifactFailure
     ) {
         public RecoveryResult {
             Objects.requireNonNull(address, "address");
             Objects.requireNonNull(transaction, "transaction");
             Objects.requireNonNull(status, "status");
+            Objects.requireNonNull(artifacts, "artifacts");
+            Objects.requireNonNull(artifactFailure, "artifactFailure");
             if (transaction.isEmpty() != (status == RecoveryStatus.NO_TRANSACTION)
                     || (transaction.isPresent()
                     && (!transaction.orElseThrow().address().equals(address)
                     || RecoveryStatus.forState(transaction.orElseThrow().state()) != status))) {
                 throw new IllegalArgumentException("Restore recovery preview does not match its journal record.");
             }
+            boolean shouldValidate = transaction.isPresent()
+                    && requiresArtifactValidation(transaction.orElseThrow().state());
+            if (shouldValidate != (artifacts.isPresent() != artifactFailure.isPresent())
+                    || (!shouldValidate && (artifacts.isPresent() || artifactFailure.isPresent()))
+                    || (artifacts.isPresent()
+                    && (!artifacts.orElseThrow().address().equals(address)
+                    || !artifacts.orElseThrow().transactionId().equals(transaction.orElseThrow().transactionId())
+                    || artifacts.orElseThrow().state() != transaction.orElseThrow().state()))) {
+                throw new IllegalArgumentException("Restore recovery artifact result does not match its transaction.");
+            }
+        }
+
+        public ArtifactStatus artifactStatus() {
+            if (artifacts.isPresent()) {
+                return ArtifactStatus.VERIFIED;
+            }
+            if (artifactFailure.isPresent()) {
+                return ArtifactStatus.REJECTED;
+            }
+            return ArtifactStatus.NOT_CHECKED;
         }
     }
 }

@@ -2054,6 +2054,17 @@ public final class NoCubesSky implements ModInitializer {
         try {
             PlanetChunkRestoreRecoveryPreview.RecoveryResult result = pending.future().get();
             var transaction = result.transaction();
+            String artifactDetails = "";
+            if (result.artifacts().isPresent()) {
+                var verified = result.artifacts().orElseThrow();
+                artifactDetails = " | source-sha256=" + verified.sourceSha256()
+                        + " | prepared-sha256=" + verified.preparedSha256()
+                        + " | backup-sha256=" + verified.backupSha256();
+            } else if (result.artifactFailure().isPresent()) {
+                String reason = result.artifactFailure().orElseThrow().replace('\n', ' ');
+                artifactDetails = " | artifact-error="
+                        + reason.substring(0, Math.min(reason.length(), 180));
+            }
             String message = "Chunk restore recovery preview"
                     + " | status=" + result.status().code()
                     + " | transaction=" + (transaction.isPresent()
@@ -2062,9 +2073,10 @@ public final class NoCubesSky implements ModInitializer {
                     ? transaction.orElseThrow().state() : "NOT_FOUND")
                     + " | recovery-class=" + result.status()
                     + " | next-step=" + result.status().nextStep()
-                    + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
-                    + " | journal-only=true"
-                    + " | artifacts-revalidated=false"
+                    + " | artifact-status=" + result.artifactStatus().code()
+                    + artifactDetails
+                    + " | artifacts-revalidated=" + (result.artifactStatus()
+                    == PlanetChunkRestoreRecoveryPreview.ArtifactStatus.VERIFIED)
                     + " | world-mutation=false"
                     + " | restore-applied=false";
             ServerPlayerEntity player = pending.world().getServer()

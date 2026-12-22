@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.38.0] - 2026-12-22
+
+### Added
+- Extended `/ncs storage restore-recovery-preview` to revalidate the original snapshot, DataFixer-prepared payload, durable transaction and transaction-bound rollback backup for every non-terminal restore state.
+- Reports `artifact-status=verified/rejected/not-checked`; verified results include source, prepared and backup SHA-256 digests.
+- Re-reads the durable transaction after artifact inspection and rejects results if the UUID, state or metadata changed during validation.
+
+### Changed
+- Recovery preflight now accepts PLANNED, READY_TO_APPLY, APPLYING and ROLLBACK_REQUIRED, while the original restore preflight and arming operation remain restricted to PLANNED.
+- Terminal transactions do not revalidate artifacts that are no longer needed for recovery.
+
+### Safety
+- The recovery preview remains read-only. Missing or corrupt artifacts are reported as rejected without changing journal, payloads, backups or live chunks.
+- APPLYING remains an ambiguous state requiring manual inspection; verified artifacts do not automatically authorize resume or rollback.
+
 ## [0.37.0] - 2026-12-22
 
 ### Added
