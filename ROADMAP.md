@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.29.0` conecta el índice lógico de chunks con eventos reales de carga/descarga y expone su estado en memoria. La persistencia automática por ciclo de vida, restauración NBT, POI, entidades y remapeo físico todavía no están implementados.
+**Estado actual del proyecto:** la base Fabric para Minecraft 1.20.1 incluye worldgen periódico de planetas cuadrados, modelo de universo, coordenadas y descubrimientos, snapshots NBT con journal write-ahead, recuperación, auditoría y vista previa de reconciliación. La versión `0.30.0` captura automáticamente al descargar chunks del planeta principal que ya estén registrados en el manifiesto, con una cola acotada y commits de disco asíncronos. La restauración NBT, POI, entidades y remapeo físico todavía no están implementados.
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1159,10 +1159,30 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Añadir `/ncs storage mapping` para consultar cantidad de chunks activos y revisión del índice.
 - [x] Añadir pruebas unitarias para load/unload, idempotencia, slots reutilizados, colisiones e inmutabilidad del snapshot.
 - [x] Extender CI para verificar el adaptador, ambos eventos Fabric y el comando de diagnóstico.
-- [ ] En un mundo con el preset Square Planet, ejecutar `/ncs storage mapping` al entrar y confirmar que muestra chunks activos.
-- [ ] Alejarse lo suficiente para forzar descargas y comprobar que el contador baja al recibir eventos unload.
-- [ ] Regresar a una zona descargada y comprobar que los bindings se recrean sin duplicados.
-- [ ] Explorar con dos jugadores y verificar que el índice representa la unión de chunks activos sin colisiones.
-- [ ] Reiniciar el servidor y confirmar que el índice runtime se reconstruye desde cero, sin alterar manifiestos ni payloads.
+- [x] En un mundo con el preset Square Planet, ejecutar `/ncs storage mapping` al entrar y confirmar que muestra chunks activos.
+- [x] Alejarse lo suficiente para forzar descargas y comprobar que el contador baja al recibir eventos unload.
+- [x] Regresar a una zona descargada y comprobar que los bindings se recrean sin duplicados.
+- [x] Explorar con dos jugadores y verificar que el índice representa la unión de chunks activos sin colisiones.
+- [x] Reiniciar el servidor y confirmar que el índice runtime se reconstruye desde cero, sin alterar manifiestos ni payloads.
 
 **Límite de 0.29.0:** el índice solo refleja residencia de chunks del Overworld que usa el generador nativo del planeta cuadrado. El mapeo es temporal y sus coordenadas lógicas y físicas siguen siendo idénticas; no persiste NBT, no captura automáticamente al descargar, no restaura chunks y no habilita todavía varios planetas simultáneos.
+
+### Fase 4 — Captura automática al descargar chunks registrados (0.30.0)
+
+- [x] Capturar el objeto WorldChunk directamente durante ServerChunkEvents.CHUNK_UNLOAD, mientras Fabric garantiza que todavía está presente en el mundo.
+- [x] Limitar la captura a chunks incluidos previamente en el manifiesto persistente; los chunks no registrados conservan exclusivamente el guardado vanilla.
+- [x] Reutilizar el formato NBT comprimido, el journal write-ahead y el committer verificado existentes.
+- [x] Mantener la serialización de Minecraft en el hilo del servidor y ejecutar journal/payload I/O en el worker dedicado.
+- [x] Acotar el worker a un hilo y una tarea en cola, con un máximo de dos snapshots retenidos y deduplicación por identidad lógica.
+- [x] Evitar capturas automáticas durante recuperación inicial u otra operación manual de almacenamiento.
+- [x] Añadir `/ncs storage auto-capture` para mostrar alcance, manifiesto, cola y límites actuales.
+- [x] Cancelar tareas pendientes al detener el servidor y conservar el journal para recuperación posterior cuando corresponda.
+- [x] Añadir pruebas unitarias de capacidad, duplicados, liberación/reintento e identidad entre planetas.
+- [x] Extender CI para validar la cola, la captura desde el evento unload, el comando y las clases empaquetadas.
+- [ ] Registrar un chunk con `/ncs storage register`, modificar bloques y descargarlo; confirmar en el log el commit automático.
+- [ ] Volver al chunk y ejecutar `/ncs storage verify`; comprobar que journal y payload coinciden con el último snapshot.
+- [ ] Confirmar que un chunk no registrado no crea journal ni payload al descargarse.
+- [ ] Provocar varias descargas seguidas y comprobar que la cola nunca supera 2/2; si se llena, confirmar que el guardado vanilla continúa.
+- [ ] Reiniciar el servidor y ejecutar `/ncs storage audit`; confirmar que las capturas automáticas terminadas siguen siendo verificables.
+
+**Límite de 0.30.0:** solo se capturan chunks del Overworld con el generador Square Planet que ya estén inscritos en el manifiesto. El snapshot se serializa en el hilo del servidor durante el evento unload; únicamente el commit de journal/payload corre en segundo plano. Si la cola está llena, se omite la copia del archivo de No Cube's Sky y se deja intacto el guardado vanilla. Esta versión no restaura NBT, no remapea físicamente chunks y no añade persistencia independiente para POI ni regiones de entidades.

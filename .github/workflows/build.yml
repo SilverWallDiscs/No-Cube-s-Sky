@@ -83,6 +83,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSlot.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkMappingIndex.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkLifecycleIndex.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotQueue.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifest.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkManifestSavedData.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotArchiveAuditor.class'
@@ -138,6 +139,11 @@ jobs:
           grep -Fq 'processPendingSnapshotRecovery()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'ServerChunkEvents.CHUNK_LOAD.register' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'ServerChunkEvents.CHUNK_UNLOAD.register' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'captureRegisteredPlanetChunkOnUnload(world, chunk)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'ServerWorldChunkPayloadCapture.capture(world, chunk)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'new ArrayBlockingQueue<>(1)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'CommandManager.literal("auto-capture")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'AUTOMATIC_SNAPSHOT_QUEUE.tryReserve(address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'trackPlanetChunkLoaded' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'trackPlanetChunkUnloaded' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'CommandManager.literal("mapping")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
@@ -145,6 +151,7 @@ jobs:
           grep -Fq 'CommandManager.literal("reconcile-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'changes-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'hasPendingSnapshotDiskOperation()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'MAX_PENDING_SNAPSHOTS = 2' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotQueue.java
           grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'private static int showStartupSnapshotRecovery' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

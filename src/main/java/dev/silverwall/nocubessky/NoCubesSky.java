@@ -22,6 +22,7 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotArchiveAuditor;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotManifestReconciler;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecoveryVerifier;
 import dev.silverwall.nocubessky.storage.PlanetChunkLifecycleIndex;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotQueue;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -49,10 +50,12 @@ import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.WorldChunk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -60,9 +63,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class NoCubesSky implements ModInitializer {
@@ -76,6 +81,8 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotAudit pendingSnapshotAudit;
     private static PendingSnapshotManifestPreview pendingSnapshotManifestPreview;
     private static PendingSnapshotRecovery pendingSnapshotRecovery;
+    private static final PlanetChunkSnapshotQueue AUTOMATIC_SNAPSHOT_QUEUE = new PlanetChunkSnapshotQueue();
+    private static final ArrayDeque<PendingAutomaticSnapshot> pendingAutomaticSnapshots = new ArrayDeque<>();
     private static final Map<ServerWorld, PlanetChunkLifecycleIndex> ACTIVE_PLANET_CHUNK_INDEXES =
             new ConcurrentHashMap<>();
 
@@ -92,14 +99,20 @@ public final class NoCubesSky implements ModInitializer {
             processPendingSnapshotAudit();
             processPendingSnapshotVerification();
             processPendingSnapshotCommit();
+            processPendingAutomaticSnapshotCommits();
             processStartupSnapshotRecovery();
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            snapshotCommitExecutor = Executors.newSingleThreadExecutor(task -> {
-                Thread worker = new Thread(task, "NoCubesSky-Snapshot-Commit-IO");
-                worker.setDaemon(true);
-                return worker;
-            });
+            snapshotCommitExecutor = new ThreadPoolExecutor(
+                    1, 1, 0L, TimeUnit.MILLISECONDS,
+                    new ArrayBlockingQueue<>(1),
+                    task -> {
+                        Thread worker = new Thread(task, "NoCubesSky-Snapshot-Commit-IO");
+                        worker.setDaemon(true);
+                        return worker;
+                    },
+                    new ThreadPoolExecutor.AbortPolicy()
+            );
             try {
                 startupSnapshotRecovery = PlanetChunkSnapshotRecovery.begin(server.getOverworld());
                 PlanetChunkSnapshotRecovery.RecoveryProgress progress =
@@ -428,8 +441,43 @@ public final class NoCubesSky implements ModInitializer {
     }
 
     private static boolean hasPendingSnapshotDiskOperation() {
+        return hasPendingNonAutomaticSnapshotDiskOperation() || !pendingAutomaticSnapshots.isEmpty();
+    }
+
+    private static boolean hasPendingNonAutomaticSnapshotDiskOperation() {
         return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null
                 || pendingSnapshotManifestPreview != null || pendingSnapshotRecovery != null;
+    }
+
+    private static void processPendingAutomaticSnapshotCommits() {
+        while (!pendingAutomaticSnapshots.isEmpty()) {
+            PendingAutomaticSnapshot pending = pendingAutomaticSnapshots.peekFirst();
+            if (!pending.future().isDone()) {
+                return;
+            }
+            pendingAutomaticSnapshots.removeFirst();
+            try {
+                PlanetChunkPayloadStore.Receipt receipt = pending.future().get();
+                LOGGER.info(
+                        "Automatic chunk snapshot committed | planet={} | chunk=({}, {}) | payload={} bytes | sha256={}",
+                        pending.planetName(), pending.address().chunkX(), pending.address().chunkZ(),
+                        receipt.payloadBytes(), receipt.sha256()
+                );
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                LOGGER.warn("Automatic snapshot result collection was interrupted; startup recovery can retry it.",
+                        interrupted);
+                return;
+            } catch (ExecutionException | CancellationException failure) {
+                Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+                LOGGER.error("Automatic chunk snapshot commit failed for {}.",
+                        pending.address(), cause == null ? failure : cause);
+            } catch (RuntimeException failure) {
+                LOGGER.error("Unable to collect automatic snapshot result for {}.", pending.address(), failure);
+            } finally {
+                AUTOMATIC_SNAPSHOT_QUEUE.release(pending.address());
+            }
+        }
     }
 
     private static void processPendingSnapshotCommit() {
@@ -491,6 +539,11 @@ public final class NoCubesSky implements ModInitializer {
     }
 
     private static void cancelPendingSnapshotCommit() {
+        while (!pendingAutomaticSnapshots.isEmpty()) {
+            PendingAutomaticSnapshot automatic = pendingAutomaticSnapshots.removeFirst();
+            automatic.future().cancel(true);
+            AUTOMATIC_SNAPSHOT_QUEUE.release(automatic.address());
+        }
         PendingSnapshotCommit pending = pendingSnapshotCommit;
         pendingSnapshotCommit = null;
         if (pending != null) {
@@ -606,6 +659,8 @@ public final class NoCubesSky implements ModInitializer {
                         .executes(context -> showPlanetChunkStorage(context.getSource()))
                         .then(CommandManager.literal("mapping")
                                 .executes(context -> showActivePlanetChunkMapping(context.getSource())))
+                        .then(CommandManager.literal("auto-capture")
+                                .executes(context -> showAutomaticSnapshotCaptureStatus(context.getSource())))
                         .then(CommandManager.literal("snapshot")
                                 .executes(context -> snapshotCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("verify")
@@ -1065,10 +1120,116 @@ public final class NoCubesSky implements ModInitializer {
         }
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
+        captureRegisteredPlanetChunkOnUnload(world, chunk);
         boolean removed = lifecycle.onChunkUnloaded(chunkX, chunkZ, chunkX, chunkZ);
         if (!removed) {
             LOGGER.debug("Ignoring stale or unmatched chunk unload callback for ({}, {}).", chunkX, chunkZ);
         }
+    }
+
+    private static void captureRegisteredPlanetChunkOnUnload(ServerWorld world, WorldChunk chunk) {
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            return;
+        }
+        if (hasPendingNonAutomaticSnapshotDiskOperation()) {
+            return;
+        }
+
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            return;
+        }
+
+        Universe universe = UniverseSavedData.get(world).universe();
+        var planet = universe.primaryPlanet();
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        PlanetChunkManifestSavedData manifestData = PlanetChunkManifestSavedData.get(world, universe);
+        if (!manifestData.manifest().contains(planet.id(), chunkX, chunkZ)) {
+            return;
+        }
+
+        PlanetChunkAddress address = new PlanetChunkAddress(universe.id(), planet.id(), chunkX, chunkZ);
+        PlanetChunkSnapshotQueue.ReservationResult reservation = AUTOMATIC_SNAPSHOT_QUEUE.tryReserve(address);
+        if (reservation == PlanetChunkSnapshotQueue.ReservationResult.ALREADY_PENDING) {
+            LOGGER.debug("Skipping duplicate automatic chunk snapshot for {}.", address);
+            return;
+        }
+        if (reservation == PlanetChunkSnapshotQueue.ReservationResult.CAPACITY_REACHED) {
+            LOGGER.warn(
+                    "Automatic snapshot queue is full ({}/{}); skipping archive capture for {}. "
+                            + "Vanilla chunk saving remains enabled.",
+                    AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity(), address
+            );
+            return;
+        }
+
+        try {
+            // Fabric guarantees the unloading chunk is still present during this callback.
+            // Minecraft NBT serialization stays on this thread; only durable filesystem work is queued.
+            byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(world, chunk);
+            long capturedAtMillis = System.currentTimeMillis();
+            PlanetChunkSnapshotJournal.SnapshotRecord record = new PlanetChunkSnapshotJournal.SnapshotRecord(
+                    address,
+                    chunkX,
+                    chunkZ,
+                    capturedAtMillis,
+                    compressedNbt.length,
+                    PlanetChunkSnapshotJournal.sha256Hex(compressedNbt)
+            );
+            var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                    .resolve("no-cubes-sky").resolve("planet-chunks");
+            Future<PlanetChunkPayloadStore.Receipt> future = executor.submit(
+                    () -> PlanetChunkSnapshotCommitter.commit(archiveRoot, universe.id(), record, compressedNbt)
+            );
+            pendingAutomaticSnapshots.addLast(
+                    new PendingAutomaticSnapshot(future, world, address, planet.name())
+            );
+            LOGGER.debug(
+                    "Automatic chunk snapshot captured | planet={} | chunk=({}, {}) | payload={} bytes | pending={}/{}",
+                    planet.name(), chunkX, chunkZ, compressedNbt.length,
+                    AUTOMATIC_SNAPSHOT_QUEUE.pendingCount(), AUTOMATIC_SNAPSHOT_QUEUE.capacity()
+            );
+        } catch (IOException | RuntimeException failure) {
+            AUTOMATIC_SNAPSHOT_QUEUE.release(address);
+            LOGGER.warn("Unable to queue automatic chunk snapshot for {}. Vanilla chunk saving remains enabled.",
+                    address, failure);
+        }
+    }
+
+    private static int showAutomaticSnapshotCaptureStatus(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        ServerWorld world = player.getServerWorld();
+        if (!(world.getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            source.sendError(Text.literal(
+                    "Automatic planet chunk capture requires the native square-planet generator."
+            ));
+            return 0;
+        }
+        Universe universe = UniverseSavedData.get(world).universe();
+        long registered = PlanetChunkManifestSavedData.get(world, universe).manifest()
+                .countForPlanet(universe.primaryPlanet().id());
+        boolean recovering = startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete();
+        source.sendFeedback(() -> Text.literal(
+                "Automatic chunk snapshots | enabled=true"
+                        + " | trigger=chunk-unload"
+                        + " | scope=manifest-registered-only"
+                        + " | registered=" + registered
+                        + " | pending=" + AUTOMATIC_SNAPSHOT_QUEUE.pendingCount()
+                        + "/" + AUTOMATIC_SNAPSHOT_QUEUE.capacity()
+                        + " | startup-recovery=" + (recovering ? "active" : "idle")
+                        + " | serialization=server-thread"
+                        + " | disk-commit=bounded-worker"
+                        + " | restore=false"
+        ), false);
+        return 1;
     }
 
     private static int showActivePlanetChunkMapping(ServerCommandSource source) {
@@ -1539,6 +1700,14 @@ public final class NoCubesSky implements ModInitializer {
         }
         return 1;
     }
+    private record PendingAutomaticSnapshot(
+            Future<PlanetChunkPayloadStore.Receipt> future,
+            ServerWorld world,
+            PlanetChunkAddress address,
+            String planetName
+    ) {
+    }
+
     private record PendingSnapshotAudit(
             Future<PlanetChunkSnapshotArchiveAuditor.AuditResult> future,
             ServerWorld world,

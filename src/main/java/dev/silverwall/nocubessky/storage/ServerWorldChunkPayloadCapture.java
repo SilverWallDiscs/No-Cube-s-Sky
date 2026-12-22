@@ -23,12 +23,20 @@ public final class ServerWorldChunkPayloadCapture {
         if (!world.getServer().isOnThread()) {
             throw new IllegalStateException("Chunk payload capture must run on the server thread.");
         }
-
         WorldChunk chunk = world.getChunkManager().getWorldChunk(chunkX, chunkZ);
         if (chunk == null) {
             throw new IllegalStateException("The requested chunk is not currently loaded.");
         }
+        return capture(world, chunk);
+    }
 
+    /** Captures a chunk supplied by an unload callback while it is still attached to the world. */
+    public static byte[] capture(ServerWorld world, WorldChunk chunk) throws IOException {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(chunk, "chunk");
+        if (!world.getServer().isOnThread()) {
+            throw new IllegalStateException("Chunk payload capture must run on the server thread.");
+        }
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         NbtIo.writeCompressed(ChunkSerializer.serialize(world, chunk), output);
         byte[] payload = output.toByteArray();

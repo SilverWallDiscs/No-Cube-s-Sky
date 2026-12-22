@@ -1,4 +1,18 @@
-# Changelog
+## [0.30.0] - 2026-12-22
+
+### Added
+- Automatically capture a compressed vanilla chunk-NBT snapshot when a registered primary-planet chunk unloads from the native Square Planet Overworld.
+- Added direct WorldChunk capture for the Fabric unload callback, avoiding a second chunk lookup after unload begins.
+- Kept Minecraft NBT serialization on the server thread and moved write-ahead journal/payload commits to the dedicated I/O worker.
+- Added a bounded single-worker executor and a two-snapshot reservation limit to cap retained payload memory and prevent duplicate in-flight snapshots for one logical chunk.
+- Added `/ncs storage auto-capture` to report capture scope, manifest registration count, queue occupancy, serialization thread and restore status.
+- Automatic capture is skipped during startup recovery or another manual disk operation; queue overflow is logged and leaves vanilla chunk saving untouched.
+- Added unit tests for duplicate reservations, bounded capacity, release/retry and distinct logical planet identities.
+
+### Notes
+- Automatic capture is deliberately limited to chunks already registered in the persistent manifest. Use `/ncs storage register` or `/ncs storage snapshot` to enroll a chunk.
+- This release does not restore archived NBT into live chunks and does not persist POI or entity-region data independently.
+- NBT serialization/compression still runs on the server thread; in-game TPS and unload behavior must be validated before closing the phase.
 
 ## [0.29.0] - 2026-12-22
 
