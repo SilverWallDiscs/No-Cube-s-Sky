@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.17.0] - 2026-12-21
+
+### Added
+- Added a per-logical-chunk write-ahead journal containing universe/planet/chunk identity, source coordinates, capture timestamp, payload length and expected SHA-256.
+- Added a checksummed, fixed-length journal envelope with atomic replacement and forced file writes before replacing a snapshot archive.
+- Updated snapshot transactions to validate the saved archive against the journal, register the logical chunk, and synchronously save the Overworld PersistentStateManager.
+- Added `/ncs storage recover` to verify and replay the current chunk's journal intent, idempotently restoring missing manifest registration.
+- Retained the latest journal record per logical chunk so the manifest can be reconciled again after a later interrupted save.
+- Added automated tests for journal round trips, identity isolation, replacement, checksum corruption, truncation, ownership and metadata validation.
+- Extended CI packaged-JAR verification for the journal and its record type.
+
+### Notes
+- Recovery reconciles only the snapshot archive and logical chunk manifest for the current chunk. It does not restore NBT into the live world, capture POI/entity-region files, or automatically scan all journals at server startup.
+
 ## [0.16.1] - 2026-12-21
 
 ### Fixed

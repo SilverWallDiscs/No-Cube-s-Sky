@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, con reparación de los comandos `snapshot` y `verify` en `0.16.1`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, recuperación completa y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, recuperación completa y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -941,7 +941,9 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Registrar /ncs storage snapshot y /ncs storage verify en el árbol Brigadier real y conectarlos al guardado/validación del archivo NBT.
 - [x] Añadir pruebas de round-trip, separación de identidad, reemplazo, integridad, truncamiento y límites.
 - [ ] Capturar y almacenar POI y datos de entidades de los archivos entity-region por separado.
-- [ ] Añadir un journal persistente que coordine snapshot, manifiesto y recuperación ante fallos entre varios archivos.
+- [x] Añadir un journal write-ahead por chunk lógico, con checksum propio y referencia al payload esperado.
+- [x] Escribir y forzar el journal antes del payload; comprobar el archivo resultante antes de registrar el chunk.
+- [x] Persistir el manifiesto mediante PersistentStateManager y añadir recuperación idempotente del chunk actual.
 - [ ] Integrar capturas incrementales con el ciclo real de guardado/descarga de chunks.
 - [ ] Implementar carga/restauración controlada de snapshots y validación contra versiones de datos.
 - [ ] Implementar remapeo físico, rollback y sincronización multijugador.
@@ -950,3 +952,23 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 
 
 **Corrección 0.16.1:** se detectó que el almacén y el serializador existían, pero las subórdenes `snapshot` y `verify` no se habían añadido al árbol Brigadier registrado por el mod. El arreglo registra ambas rutas y conecta el snapshot con la captura del chunk actual y el archivo persistente; la verificación recarga el sobre, comprueba identidad y SHA-256 y muestra los metadatos. La fase permanece abierta hasta completar las pruebas manuales en un mundo de Minecraft.
+
+
+### Fase 4 — Journal write-ahead y recuperación de snapshots (0.17.0)
+
+- [x] Crear un registro binario por dirección lógica de chunk, separado por planeta y coordenadas.
+- [x] Incluir identidad, coordenadas de origen, timestamp, longitud y SHA-256 esperado del payload.
+- [x] Proteger el propio journal con checksum, tamaño fijo, validación estricta y escritura temporal con reemplazo atómico.
+- [x] Escribir el intent antes de modificar el archivo NBT del snapshot.
+- [x] Volver a leer y validar el snapshot escrito antes de modificar el manifiesto.
+- [x] Guardar explícitamente el PersistentStateManager del Overworld después de registrar el chunk.
+- [x] Añadir `/ncs storage recover` para validar el registro y reconciliar idempotentemente el manifiesto del chunk actual.
+- [x] Retener el último registro por chunk para permitir repetir la reconciliación si un guardado posterior se interrumpe.
+- [x] Añadir pruebas de round-trip, aislamiento, reemplazo, checksum del journal, truncamiento, identidad de universo y validación de metadatos.
+- [ ] Automatizar el escaneo/replay de todos los journals durante el arranque del servidor.
+- [ ] Integrar POI y datos de entidades de los archivos entity-region.
+- [ ] Implementar restauración controlada del NBT en chunks descargados y validación de data versions.
+- [ ] Añadir recuperación transaccional entre payload, POI, entidades y manifiesto.
+- [ ] Integrar el almacenamiento en el ciclo real de carga/descarga de chunks y posteriormente habilitar remapeo físico.
+
+**Límite de 0.17.0:** la recuperación es manual y se ejecuta para el chunk actual. Comprueba que el archivo de snapshot coincide con el journal y reconstruye la entrada del manifiesto, pero no restaura el NBT en el chunk activo ni recupera automáticamente todos los registros al iniciar el servidor. Los journals permanecen como registros de replay; no sustituyen los archivos region ni incluyen POI o entidades descargadas.

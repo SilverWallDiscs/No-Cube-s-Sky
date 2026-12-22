@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.16.1** — patch release repairing the missing Brigadier registration and runtime wiring for `/ncs storage snapshot` and `/ncs storage verify`. Automatic chunk lifecycle integration, POI/entity-region capture, archive restoration, crash-recovery journaling and live remapping remain pending.
+**0.17.0** — minor release adding a per-chunk write-ahead journal, checked snapshot/manifest handoff, and manual idempotent recovery with `/ncs storage recover`. Automatic startup replay, POI/entity-region capture, archive restoration and live remapping remain pending.
 
 ## Release checklist
 

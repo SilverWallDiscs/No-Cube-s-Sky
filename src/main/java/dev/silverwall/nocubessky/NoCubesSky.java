@@ -16,6 +16,7 @@ import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
 import dev.silverwall.nocubessky.storage.PlanetChunkAddress;
 import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
 import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotJournal;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
@@ -104,6 +105,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> snapshotCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("verify")
                                 .executes(context -> verifyCurrentPlanetChunkSnapshot(context.getSource())))
+                        .then(CommandManager.literal("recover")
+                                .executes(context -> recoverCurrentPlanetChunkSnapshot(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -554,6 +557,16 @@ public final class NoCubesSky implements ModInitializer {
         return new PlanetChunkAddress(universe.id(), universe.primaryPlanet().id(), chunkX, chunkZ);
     }
 
+    private static PlanetChunkSnapshotJournal getPlanetChunkSnapshotJournal(
+            ServerWorld world,
+            UUID universeId
+    ) {
+        var journalRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky")
+                .resolve("planet-chunks");
+        return new PlanetChunkSnapshotJournal(journalRoot, universeId);
+    }
+
     private static int snapshotCurrentPlanetChunk(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -571,28 +584,112 @@ public final class NoCubesSky implements ModInitializer {
             byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(
                     world, address.chunkX(), address.chunkZ()
             );
-            PlanetChunkPayloadStore.Receipt receipt = getPlanetChunkPayloadStore(world, universe.id()).save(
+            long capturedAtMillis = System.currentTimeMillis();
+            String payloadSha256 = PlanetChunkSnapshotJournal.sha256Hex(compressedNbt);
+            PlanetChunkSnapshotJournal journal = getPlanetChunkSnapshotJournal(world, universe.id());
+
+            // Persist the intent first so a later recovery can reconcile the manifest after interruption.
+            journal.writeIntent(new PlanetChunkSnapshotJournal.SnapshotRecord(
                     address,
                     address.chunkX(),
                     address.chunkZ(),
-                    System.currentTimeMillis(),
+                    capturedAtMillis,
+                    compressedNbt.length,
+                    payloadSha256
+            ));
+
+            PlanetChunkPayloadStore store = getPlanetChunkPayloadStore(world, universe.id());
+            PlanetChunkPayloadStore.Receipt receipt = store.save(
+                    address,
+                    address.chunkX(),
+                    address.chunkZ(),
+                    capturedAtMillis,
                     compressedNbt
             );
+            PlanetChunkPayloadStore.StoredPayload persisted = store.load(address);
+            if (!receipt.sha256().equals(payloadSha256)
+                    || !persisted.sha256().equals(payloadSha256)
+                    || persisted.capturedAtMillis() != capturedAtMillis
+                    || persisted.compressedNbt().length != compressedNbt.length) {
+                throw new IOException("Saved chunk payload does not match its write-ahead journal record.");
+            }
 
-            // Register only after the archive file has been written successfully.
             PlanetChunkManifestSavedData manifest = PlanetChunkManifestSavedData.get(world, universe);
             boolean newlyRegistered = manifest.register(address.planetId(), address.chunkX(), address.chunkZ());
+            world.getServer().getOverworld().getPersistentStateManager().save();
+
             source.sendFeedback(() -> Text.literal(
-                    "Chunk snapshot saved | planet=" + universe.primaryPlanet().name()
+                    "Chunk snapshot committed | planet=" + universe.primaryPlanet().name()
                             + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
                             + " | payload=" + receipt.payloadBytes() + " bytes"
                             + " | sha256=" + receipt.sha256()
-                            + " | manifest=" + (newlyRegistered ? "registered" : "already-registered")
+                            + " | manifest=" + (newlyRegistered ? "registered-and-saved" : "already-registered")
+                            + " | journal=retained-for-recovery"
                             + " | file=" + receipt.file()
             ), false);
             return 1;
         } catch (IOException | RuntimeException failure) {
-            source.sendError(Text.literal("Chunk snapshot failed: " + failure.getMessage()));
+            source.sendError(Text.literal(
+                    "Chunk snapshot transaction interrupted. Its journal was retained when written; "
+                            + "run /ncs storage recover after checking the archive. Cause: "
+                            + failure.getMessage()
+            ));
+            return 0;
+        }
+    }
+
+    private static int recoverCurrentPlanetChunkSnapshot(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        try {
+            PlanetChunkSnapshotJournal journal = getPlanetChunkSnapshotJournal(world, universe.id());
+            var recordResult = journal.read(address);
+            if (recordResult.isEmpty()) {
+                source.sendFeedback(() -> Text.literal(
+                        "No snapshot journal record exists for chunk=("
+                                + address.chunkX() + "," + address.chunkZ() + ")."
+                ), false);
+                return 1;
+            }
+
+            PlanetChunkSnapshotJournal.SnapshotRecord record = recordResult.orElseThrow();
+            PlanetChunkPayloadStore.StoredPayload stored =
+                    getPlanetChunkPayloadStore(world, universe.id()).load(address);
+            if (stored.sourceChunkX() != record.sourceChunkX()
+                    || stored.sourceChunkZ() != record.sourceChunkZ()
+                    || stored.capturedAtMillis() != record.capturedAtMillis()
+                    || stored.compressedNbt().length != record.payloadBytes()
+                    || !stored.sha256().equals(record.payloadSha256())) {
+                throw new IOException(
+                        "Archived payload does not match the journal intent; manifest was not changed."
+                );
+            }
+
+            PlanetChunkManifestSavedData manifest = PlanetChunkManifestSavedData.get(world, universe);
+            boolean newlyRegistered = manifest.register(address.planetId(), address.chunkX(), address.chunkZ());
+            world.getServer().getOverworld().getPersistentStateManager().save();
+
+            source.sendFeedback(() -> Text.literal(
+                    "Snapshot journal reconciled | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | sha256=" + record.payloadSha256()
+                            + " | manifest=" + (newlyRegistered ? "re-registered-and-saved" : "already-consistent")
+                            + " | journal=retained"
+            ), false);
+            return 1;
+        } catch (IOException | RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Snapshot recovery stopped without changing the manifest: " + failure.getMessage()
+            ));
             return 0;
         }
     }
