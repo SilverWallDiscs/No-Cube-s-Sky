@@ -135,7 +135,7 @@ public final class PlanetChunkSnapshotRestorePreview {
                         requireTagType(name, type, TAG_STRING);
                         status = input.readUTF();
                     }
-                    case "Sections" -> {
+                    case "sections" -> {
                         requireTagType(name, type, TAG_LIST);
                         sections = readCompoundList(input, name, 0);
                     }
@@ -149,7 +149,7 @@ public final class PlanetChunkSnapshotRestorePreview {
 
             if (xPos == null || zPos == null || dataVersion == null || status == null || sections == null) {
                 throw new IOException("Chunk NBT is missing one or more required fields: "
-                        + "xPos, zPos, DataVersion, Status, Sections.");
+                        + "xPos, zPos, DataVersion, Status, sections.");
             }
             return new ParsedChunkNbt(
                     xPos, zPos, dataVersion, status, sections, blockEntities == null ? 0 : blockEntities

@@ -67,7 +67,7 @@ class PlanetChunkSnapshotRestorePreviewTest {
         IOException failure = assertThrows(IOException.class,
                 () -> PlanetChunkSnapshotRestorePreview.inspect(temporaryDirectory, address));
 
-        assertTrue(failure.getMessage().contains("Sections"));
+        assertTrue(failure.getMessage().contains("sections"));
     }
 
     @Test
@@ -121,7 +121,7 @@ class PlanetChunkSnapshotRestorePreviewTest {
             writeStringTag(data, "Status", "minecraft:full");
             if (includeSections) {
                 data.writeByte(9); // TAG_List
-                data.writeUTF("Sections");
+                data.writeUTF("sections");
                 data.writeByte(10); // TAG_Compound elements
                 data.writeInt(0);
 
