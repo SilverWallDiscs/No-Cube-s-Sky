@@ -12,10 +12,10 @@ The snapshot archive now captures registered chunks during unload and validates 
 Introduce a read-only preflight service that runs on the existing storage worker.
 
 - Verify the journal and payload envelope, source coordinates, capture timestamp, payload length and SHA-256.
-- Decompress NBT with a 128 MiB allocation budget using NbtTagSizeTracker.
+- Parse NBT with a JDK-only bounded reader: 128 MiB decompressed input, 64 nesting levels and at most 1,000,000 entries per collection.
 - Validate embedded chunk coordinates against the journal source coordinates.
 - Require DataVersion, Status and Sections fields; report optional block_entities count when present.
-- Return compact metadata only. Never return the NBT tree to the server thread or deserialize it into a Chunk.
+- Return compact metadata only. Never return an NBT tree to the server thread or deserialize it into a Chunk. The parser has no Minecraft runtime dependency, so it can be exercised in isolated storage tests.
 - Expose the operation as /ncs storage restore-preview, mutually exclusive with the other snapshot operations.
 
 ## Consequences

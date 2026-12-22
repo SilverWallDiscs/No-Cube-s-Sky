@@ -1190,7 +1190,7 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 ### Fase 4 — Preflight NBT de restauración de snapshots (0.31.0)
 
 - [x] Leer el journal y el payload asociado en el trabajador de almacenamiento y validar identidad, origen, timestamp, tamaño y SHA-256.
-- [x] Descomprimir y analizar el NBT vanilla con un límite explícito de 128 MiB para el contenido descomprimido.
+- [x] Descomprimir y analizar el NBT vanilla con un parser JDK acotado a 128 MiB, profundidad 64 y hasta 1.000.000 de elementos por colección.
 - [x] Verificar que xPos/zPos coinciden con las coordenadas de origen registradas por el journal.
 - [x] Validar DataVersion, Status y la lista Sections; contar block_entities cuando el campo está presente.
 - [x] Devolver únicamente metadatos compactos; no retener el NBT ni crear objetos Chunk.

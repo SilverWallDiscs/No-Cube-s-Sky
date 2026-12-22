@@ -156,7 +156,9 @@ jobs:
           grep -Fq 'MAX_PENDING_SNAPSHOTS = 2' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotQueue.java
           grep -Fq 'CommandManager.literal("restore-preview")' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkSnapshotRestorePreview.inspect(archiveRoot, address)' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
-          grep -Fq 'new NbtTagSizeTracker(MAX_DECOMPRESSED_NBT_BYTES)' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
+          grep -Fq 'MAX_DECOMPRESSED_NBT_BYTES = 128L * 1024L * 1024L' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
+          grep -Fq 'MAX_NBT_DEPTH = 64' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
+          grep -Fq 'MAX_COLLECTION_ENTRIES = 1_000_000' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRestorePreview.java
           grep -Fq 'restore-applied=false' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'journal-matched=true' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'Chunk snapshot commit failed.' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

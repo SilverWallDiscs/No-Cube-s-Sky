@@ -5,7 +5,7 @@
 ### Added
 - Added /ncs storage restore-preview, an asynchronous, read-only preflight for a snapshot at the player's current logical chunk address.
 - The preflight validates the journal/payload identity, source coordinates, timestamp, compressed size and SHA-256 before parsing NBT.
-- Parses compressed vanilla chunk NBT on the storage worker with a 128 MiB decompressed NBT size limit.
+- Parses compressed vanilla chunk NBT with a bounded JDK-only reader on the storage worker (128 MiB, 64 nesting levels, and at most 1,000,000 entries per collection).
 - Validates embedded xPos/zPos against journal source coordinates and checks DataVersion, Status and Sections fields.
 - Reports section and block-entity counts plus payload size and digest; returns compact metadata only and never constructs or applies a live Minecraft Chunk.
 - Keeps restore preview mutually exclusive with other snapshot disk operations and cancels it during server shutdown.
