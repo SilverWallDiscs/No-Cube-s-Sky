@@ -1,13 +1,12 @@
 package dev.silverwall.nocubessky.storage;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.zip.GZIPOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -112,22 +111,42 @@ class PlanetChunkSnapshotRestorePreviewTest {
     }
 
     private static byte[] compressedChunkNbt(int x, int z, boolean includeSections) throws IOException {
-        NbtCompound nbt = new NbtCompound();
-        nbt.putInt("xPos", x);
-        nbt.putInt("zPos", z);
-        nbt.putInt("DataVersion", 3465);
-        nbt.putString("Status", "minecraft:full");
-        if (includeSections) {
-            nbt.put("Sections", new NbtList());
-            NbtList blockEntities = new NbtList();
-            NbtCompound blockEntity = new NbtCompound();
-            blockEntity.putString("id", "minecraft:chest");
-            blockEntities.add(blockEntity);
-            nbt.put("block_entities", blockEntities);
-        }
-
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        NbtIo.writeCompressed(nbt, output);
+        try (DataOutputStream data = new DataOutputStream(new GZIPOutputStream(output))) {
+            data.writeByte(10); // Root TAG_Compound
+            data.writeUTF("");
+            writeIntTag(data, "xPos", x);
+            writeIntTag(data, "zPos", z);
+            writeIntTag(data, "DataVersion", 3465);
+            writeStringTag(data, "Status", "minecraft:full");
+            if (includeSections) {
+                data.writeByte(9); // TAG_List
+                data.writeUTF("Sections");
+                data.writeByte(10); // TAG_Compound elements
+                data.writeInt(0);
+
+                data.writeByte(9); // TAG_List
+                data.writeUTF("block_entities");
+                data.writeByte(10); // TAG_Compound elements
+                data.writeInt(1);
+                data.writeByte(10); // One block-entity compound
+                writeStringTag(data, "id", "minecraft:chest");
+                data.writeByte(0); // End block-entity compound
+            }
+            data.writeByte(0); // End root compound
+        }
         return output.toByteArray();
+    }
+
+    private static void writeIntTag(DataOutputStream output, String name, int value) throws IOException {
+        output.writeByte(3);
+        output.writeUTF(name);
+        output.writeInt(value);
+    }
+
+    private static void writeStringTag(DataOutputStream output, String name, String value) throws IOException {
+        output.writeByte(8);
+        output.writeUTF(name);
+        output.writeUTF(value);
     }
 }
