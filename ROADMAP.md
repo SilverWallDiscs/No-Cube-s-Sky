@@ -1259,10 +1259,30 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [x] Cancelar las tareas pendientes durante el apagado del servidor y mantener la exclusión mutua con otras operaciones de almacenamiento.
 - [x] Añadir tests de round-trip, checksum, truncamiento, identidad de transacción, universo ajeno, no sobrescritura, ausencia de plan, DataVersion discordante y artefacto preparado obsoleto.
 - [x] Extender CI para comprobar las clases del respaldo y ambos comandos.
-- [ ] Con un plan PLANNED real y el chunk de destino cargado, ejecutar /ncs storage restore-backup; debe guardar un .nbk y mostrar el mismo UUID del plan.
-- [ ] Ejecutar /ncs storage restore-backup-status; debe devolver status=verified, DataVersion, tamaño y SHA-256 coincidentes.
-- [ ] Reiniciar el servidor y volver a ejecutar /ncs storage restore-backup-status; el respaldo debe seguir verificándose con el mismo UUID y hash.
-- [ ] Repetir /ncs storage restore-backup para la misma transacción; debe rechazar el reemplazo y conservar exactamente el archivo original.
-- [ ] Corromper una copia del .nbk o probar un plan con .ncr obsoleto/DataVersion discordante; la verificación/captura debe rechazarlo sin modificar el mundo ni el respaldo previo.
+- [x] Con un plan PLANNED real y el chunk de destino cargado, ejecutar /ncs storage restore-backup; guarda un .nbk y muestra el mismo UUID del plan.
+- [x] Ejecutar /ncs storage restore-backup-status; devuelve status=verified, DataVersion, tamaño y SHA-256 coincidentes.
+- [x] Reiniciar el servidor y volver a ejecutar /ncs storage restore-backup-status; el respaldo sigue verificándose con el mismo UUID y hash.
+- [x] Repetir /ncs storage restore-backup para la misma transacción; rechaza el reemplazo y conserva exactamente el archivo original.
+- [x] Corromper una copia del .nbk o probar un plan con .ncr obsoleto/DataVersion discordante; la verificación/captura lo rechaza sin modificar el mundo ni el respaldo previo.
 
 **Límite de 0.34.0:** crea y verifica una imagen de rollback del chunk actualmente cargado, pero no aplica el snapshot preparado. No cambia el estado PLANNED, no escribe regiones vanilla y todavía no restaura bloques, block entities, POI, entidades, ticks, heightmaps o iluminación. La aplicación transaccional y la recuperación real tras una interrupción siguen pendientes.
+
+### Fase 4 — Preflight integral de los artefactos de restauración (0.35.0)
+
+- [x] Validar en una única operación el journal fuente, el payload .ncp, el snapshot preparado .ncr, el plan transaccional y el respaldo .nbk.
+- [x] Exigir estado PLANNED y comprobar que el UUID del respaldo coincide exactamente con el UUID del plan.
+- [x] Verificar identidad lógica, coordenadas NBT, DataVersions, procedencia y SHA-256 de los tres payloads.
+- [x] Revalidar el checksum del envelope del respaldo y la estructura NBT tanto del preparado como del rollback.
+- [x] Devolver solo metadatos compactos con tamaños, hashes, DataVersions, secciones y block entities; no retener NBT en el resultado.
+- [x] Añadir /ncs storage restore-preflight como operación de solo lectura y asíncrona en el worker dedicado.
+- [x] Mantener exclusión mutua con todas las operaciones de almacenamiento y cancelar el Future durante el apagado.
+- [x] Añadir tests para el caso válido, backup ausente, fuente/preparado obsoleto, backup corrupto y estado de transacción no permitido.
+- [x] Extender CI para comprobar la clase empaquetada, el handler y el comando.
+- [ ] Crear un snapshot, preparar el NBT, crear el plan y capturar el rollback; ejecutar /ncs storage restore-preflight y confirmar transaction UUID y los tres hashes.
+- [ ] Reiniciar el servidor y repetir /ncs storage restore-preflight; debe producir el mismo UUID y SHA-256 para fuente, preparado y respaldo.
+- [ ] Retirar o renombrar el archivo .nbk en un mundo de prueba; el preflight debe rechazarlo sin crear archivos ni tocar el chunk.
+- [ ] Corromper una copia del .ncr o del .nbk; el preflight debe detectar el hash/checksum incorrecto y no reportar chunk-nbt-inputs=verified.
+- [ ] Mover la transacción fuera de PLANNED o cambiar la procedencia fuente; el preflight debe rechazar el conjunto y preservar todos los archivos.
+
+**Límite de 0.35.0:** demuestra que los tres artefactos de NBT pertenecen a un mismo plan válido y están íntegros. No significa que la restauración completa esté lista: POI y regiones de entidades no están incluidas, no se aplica ChunkSerializer.deserialize, no se altera el chunk ni se avanza a APPLYING.
+

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.35.0] - 2026-12-22
+
+### Added
+- Added an end-to-end read-only restore preflight that validates the source snapshot, prepared NBT, durable PLANNED transaction and transaction-bound rollback backup together.
+- Added /ncs storage restore-preflight; filesystem reads, envelope checks, provenance checks and NBT inspection run on the dedicated storage worker.
+- Reports compact source/prepared/backup sizes, SHA-256 hashes, DataVersions, section counts and block-entity counts without returning or applying NBT.
+
+### Safety
+- Restore preflight refuses missing/corrupt/stale artifacts, foreign transaction identities and non-PLANNED states.
+- This verifies chunk-NBT inputs only. POI and entity-region data remain outside this preflight and no live chunk or vanilla region is modified.
+
+
 ## [0.34.0] - 2026-12-22
 
 ### Added
