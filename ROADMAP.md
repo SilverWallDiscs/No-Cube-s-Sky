@@ -1205,3 +1205,23 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Ejecutar /ncs storage verify después del preflight y confirmar que el snapshot sigue siendo verificable.
 
 **Límite de 0.31.0:** este preflight demuestra integridad del journal/payload y estructura básica del NBT, pero no invoca ChunkSerializer.deserialize, DataFixer, POI storage ni Entity storage. No restaura bloques, block entities, entidades, ticks, heightmaps o iluminación en el mundo vivo. restore-applied=false siempre; la restauración transaccional se mantiene para una fase posterior.
+
+### Fase 4 — Preparación de restauración con DataFixer (0.32.0)
+
+- [x] Revalidar journal, payload, coordenadas y NBT mediante el preflight acotado de 0.31.0 antes de iniciar cualquier conversión.
+- [x] Ejecutar `DataFixTypes.CHUNK` con el DataFixer de Minecraft para avanzar desde el DataVersion del snapshot al DataVersion actual del servidor.
+- [x] Rechazar snapshots de una versión futura; no intentar downgrade ni reinterpretar datos desconocidos.
+- [x] Comprobar después de DataFixer que coordenadas y campos estructurales esenciales del chunk siguen siendo válidos y que DataVersion coincide con el destino.
+- [x] Persistir el resultado como archivo preparado independiente bajo `.prepared-snapshots`, con formato versionado, identidad, versión origen/destino, digest del snapshot fuente, digest del NBT preparado y reemplazo atómico.
+- [x] Mantener el snapshot original y su journal sin cambios; el proceso no accede al mundo vivo ni restaura el chunk.
+- [x] Exponer `/ncs storage prepare-restore` como operación asíncrona, ejecutada en el worker de almacenamiento y mutuamente excluyente con otras operaciones de snapshots.
+- [x] Añadir cancelación al apagar el servidor y reportar versión origen/destino, hashes y ubicación del archivo preparado.
+- [x] Añadir pruebas de round-trip, procedencia, reemplazo de solo el archivo preparado, corrupción del payload, aislamiento de universo y rechazo de downgrade.
+- [x] Extender CI para verificar clases empaquetadas, comando y llamada a DataFixer.
+- [ ] Capturar un snapshot real de un chunk modificado, ejecutar `/ncs storage prepare-restore` y comprobar que aparece el archivo `.ncr`.
+- [ ] Comparar SHA-256 del `.ncp` y `.txn` antes/después; ambos deben permanecer idénticos.
+- [ ] Ejecutar `/ncs storage restore-preview` y `/ncs storage verify` sobre el snapshot original después de preparar; ambos deben seguir aprobados.
+- [ ] Ejecutar preparación dos veces y comprobar que solo se reemplaza el archivo preparado, sin crear temporales residuales ni alterar el original.
+- [ ] Corromper una copia del snapshot o intentar preparar un DataVersion futuro; la operación debe rechazarse sin escribir un nuevo archivo preparado válido.
+
+**Límite de 0.32.0:** prepara una copia NBT normalizada para la versión actual de Minecraft y conserva el snapshot de origen. No inserta la copia en un chunk, no escribe archivos de región vanilla y no aplica block entities, POI, entidades, ticks, heightmaps o iluminación. Tampoco constituye todavía una restauración transaccional ni habilita remapeo físico.

@@ -1,21 +1,20 @@
 # Changelog
 
-## [0.31.0] - 2026-12-22
+## [0.32.0] - 2026-12-22
 
 ### Added
-- Added /ncs storage restore-preview, an asynchronous, read-only preflight for a snapshot at the player's current logical chunk address.
-- The preflight validates the journal/payload identity, source coordinates, timestamp, compressed size and SHA-256 before parsing NBT.
-- Parses compressed vanilla chunk NBT with a bounded JDK-only reader on the storage worker (128 MiB, 64 nesting levels, and at most 1,000,000 entries per collection).
-- Validates embedded xPos/zPos against journal source coordinates and checks DataVersion, Status and the lowercase `sections` field used by vanilla chunk NBT.
-- Reports section and block-entity counts plus payload size and digest; returns compact metadata only and never constructs or applies a live Minecraft Chunk.
-- Keeps restore preview mutually exclusive with other snapshot disk operations and cancels it during server shutdown.
-- Added tests for valid NBT, coordinate mismatch, missing required fields, invalid gzip data and journal/payload mismatch.
+- Added `/ncs storage prepare-restore` to prepare a verified snapshot for the current Minecraft chunk data version.
+- Revalidates journal/payload metadata, SHA-256, bounded NBT structure and source coordinates before migration.
+- Runs Minecraft's `DataFixTypes.CHUNK` DataFixer from the source snapshot DataVersion to the current server save DataVersion on the dedicated storage worker.
+- Rejects future-version snapshots instead of attempting a downgrade.
+- Validates the migrated NBT's original chunk coordinates, required fields and target DataVersion before staging.
+- Stores the migrated copy in a separate versioned `.prepared-snapshots` archive with source digest, target/source DataVersions, payload digest and atomic replacement.
+- Leaves the source `.ncp` payload and `.txn` journal unchanged; no live chunk or vanilla region file is mutated.
+- Added tests for prepared-store round trips, provenance, replacement isolation, source archive preservation, checksum corruption, universe ownership and downgrade rejection.
 
 ### Notes
-- This is an inspection step only. It does not invoke ChunkSerializer.deserialize or DataFixer and does not load archived NBT into the live world.
-- POI and entity-region data remain separate from the chunk NBT payload and are not restored by this command.
-- Manual in-game responsiveness and non-mutation checks remain required before closing the phase.
-
+- This creates a DataFixer-normalized staging copy only. It does not deserialize the copy into a live chunk or apply block entities, POI, entities, ticks, heightmaps or lighting.
+- Manual in-game responsiveness, file immutability and prepared-file checks remain required before closing the phase.
 ## [0.30.0] - 2026-12-22
 
 ### Added

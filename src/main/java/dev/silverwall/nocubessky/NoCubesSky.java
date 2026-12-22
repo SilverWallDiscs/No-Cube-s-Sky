@@ -24,6 +24,8 @@ import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecoveryVerifier;
 import dev.silverwall.nocubessky.storage.PlanetChunkLifecycleIndex;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotQueue;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRestorePreview;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotPreparer;
+import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotPreparedStore;
 import dev.silverwall.nocubessky.storage.PlanetChunkSnapshotRecovery;
 import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.storage.SnapshotPayloadVerifier;
@@ -43,6 +45,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -83,6 +86,7 @@ public final class NoCubesSky implements ModInitializer {
     private static PendingSnapshotManifestPreview pendingSnapshotManifestPreview;
     private static PendingSnapshotRecovery pendingSnapshotRecovery;
     private static PendingSnapshotRestorePreview pendingSnapshotRestorePreview;
+    private static PendingSnapshotPreparation pendingSnapshotPreparation;
     private static final PlanetChunkSnapshotQueue AUTOMATIC_SNAPSHOT_QUEUE = new PlanetChunkSnapshotQueue();
     private static final ArrayDeque<PendingAutomaticSnapshot> pendingAutomaticSnapshots = new ArrayDeque<>();
     private static final Map<ServerWorld, PlanetChunkLifecycleIndex> ACTIVE_PLANET_CHUNK_INDEXES =
@@ -98,6 +102,7 @@ public final class NoCubesSky implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             processPendingSnapshotRecovery();
             processPendingSnapshotRestorePreview();
+            processPendingSnapshotPreparation();
             processPendingSnapshotManifestPreview();
             processPendingSnapshotAudit();
             processPendingSnapshotVerification();
@@ -309,6 +314,65 @@ public final class NoCubesSky implements ModInitializer {
         }
     }
 
+    private static void processPendingSnapshotPreparation() {
+        PendingSnapshotPreparation pending = pendingSnapshotPreparation;
+        if (pending == null || !pending.future().isDone()) {
+            return;
+        }
+        pendingSnapshotPreparation = null;
+        try {
+            PlanetChunkSnapshotPreparedStore.Receipt receipt = pending.future().get();
+            var record = receipt.record();
+            String message = "Chunk snapshot prepared for restoration"
+                    + " | planet=" + pending.planetName()
+                    + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                    + " | data-version=" + record.sourceDataVersion() + "->" + record.targetDataVersion()
+                    + " | prepared-payload=" + record.payloadBytes() + " bytes"
+                    + " | sha256=" + record.payloadSha256()
+                    + " | source-sha256=" + record.sourceSnapshotSha256()
+                    + " | file=" + receipt.file()
+                    + " | source-archive-preserved=true"
+                    + " | restore-applied=false";
+            ServerPlayerEntity player = pending.world().getServer()
+                    .getPlayerManager().getPlayer(pending.playerId());
+            if (player != null) {
+                player.sendMessage(Text.literal(message), false);
+            } else {
+                LOGGER.info("{}", message);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Snapshot preparation result collection was interrupted.", interrupted);
+            notifySnapshotPreparationFailure(pending, "Result collection was interrupted.");
+        } catch (ExecutionException | CancellationException failure) {
+            Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+            String reason = cause == null ? failure.getMessage() : cause.getMessage();
+            LOGGER.warn("Snapshot DataFixer preparation failed for {}.",
+                    pending.address(), cause == null ? failure : cause);
+            notifySnapshotPreparationFailure(pending,
+                    reason == null ? "Unknown DataFixer preparation error." : reason);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Unable to collect prepared snapshot result.", failure);
+            notifySnapshotPreparationFailure(pending,
+                    failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+        }
+    }
+
+    private static void notifySnapshotPreparationFailure(PendingSnapshotPreparation pending, String reason) {
+        ServerPlayerEntity player = pending.world().getServer()
+                .getPlayerManager().getPlayer(pending.playerId());
+        String message = "Chunk snapshot preparation rejected"
+                + " | chunk=(" + pending.address().chunkX() + "," + pending.address().chunkZ() + ")"
+                + " | cause=" + reason
+                + " | source-archive-preserved=true"
+                + " | restore-applied=false";
+        if (player != null) {
+            player.sendMessage(Text.literal(message), false);
+        } else {
+            LOGGER.warn("{}", message);
+        }
+    }
+
     private static void processPendingSnapshotRestorePreview() {
         PendingSnapshotRestorePreview pending = pendingSnapshotRestorePreview;
         if (pending == null || !pending.future().isDone()) {
@@ -511,7 +575,7 @@ public final class NoCubesSky implements ModInitializer {
     private static boolean hasPendingNonAutomaticSnapshotDiskOperation() {
         return pendingSnapshotCommit != null || pendingSnapshotVerification != null || pendingSnapshotAudit != null
                 || pendingSnapshotManifestPreview != null || pendingSnapshotRecovery != null
-                || pendingSnapshotRestorePreview != null;
+                || pendingSnapshotRestorePreview != null || pendingSnapshotPreparation != null;
     }
 
     private static void processPendingAutomaticSnapshotCommits() {
@@ -634,6 +698,11 @@ public final class NoCubesSky implements ModInitializer {
         if (manifestPreview != null) {
             manifestPreview.future().cancel(true);
         }
+        PendingSnapshotPreparation preparation = pendingSnapshotPreparation;
+        pendingSnapshotPreparation = null;
+        if (preparation != null) {
+            preparation.future().cancel(true);
+        }
         PendingSnapshotRestorePreview restorePreview = pendingSnapshotRestorePreview;
         pendingSnapshotRestorePreview = null;
         if (restorePreview != null) {
@@ -745,6 +814,8 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> previewPlanetChunkSnapshotManifest(context.getSource())))
                         .then(CommandManager.literal("restore-preview")
                                 .executes(context -> previewCurrentPlanetChunkSnapshotRestore(context.getSource())))
+                        .then(CommandManager.literal("prepare-restore")
+                                .executes(context -> prepareCurrentPlanetChunkSnapshot(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -1521,6 +1592,64 @@ public final class NoCubesSky implements ModInitializer {
     }
 
 
+    private static int prepareCurrentPlanetChunkSnapshot(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+        if (!(player.getServerWorld().getChunkManager().getChunkGenerator() instanceof SquarePlanetChunkGenerator)) {
+            source.sendError(Text.literal("Snapshot preparation requires the native square-planet generator."));
+            return 0;
+        }
+        if (startupSnapshotRecovery != null && !startupSnapshotRecovery.isComplete()) {
+            source.sendError(Text.literal(
+                    "Wait until startup snapshot recovery finishes before preparing a snapshot."));
+            return 0;
+        }
+        if (hasPendingSnapshotDiskOperation()) {
+            source.sendError(Text.literal(
+                    "Another snapshot disk operation is already in progress. Wait for it to finish first."));
+            return 0;
+        }
+        ExecutorService executor = snapshotCommitExecutor;
+        if (executor == null || executor.isShutdown()) {
+            source.sendError(Text.literal("Snapshot storage worker is not available yet."));
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        int targetDataVersion = SharedConstants.getGameVersion().getSaveVersion().getId();
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky").resolve("planet-chunks");
+        try {
+            var dataFixer = world.getServer().getDataFixer();
+            Future<PlanetChunkSnapshotPreparedStore.Receipt> future = executor.submit(
+                    () -> PlanetChunkSnapshotPreparer.prepare(
+                            archiveRoot, address, dataFixer, targetDataVersion));
+            pendingSnapshotPreparation = new PendingSnapshotPreparation(
+                    future, world, address, universe.primaryPlanet().name(), player.getUuid());
+            source.sendFeedback(() -> Text.literal(
+                    "Snapshot DataFixer preparation queued"
+                            + " | planet=" + universe.primaryPlanet().name()
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | target-data-version=" + targetDataVersion
+                            + " | source-archive=preserved"
+                            + " | live-world-mutation=false"
+            ), false);
+            return 1;
+        } catch (RuntimeException failure) {
+            source.sendError(Text.literal(
+                    "Snapshot DataFixer preparation could not be queued. Cause: " + failure.getMessage()));
+            return 0;
+        }
+    }
+
     private static int previewCurrentPlanetChunkSnapshotRestore(ServerCommandSource source) {
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -1837,6 +1966,15 @@ public final class NoCubesSky implements ModInitializer {
             Future<PlanetChunkPayloadStore.Receipt> future,
             PlanetChunkAddress address,
             String planetName
+    ) {
+    }
+
+    private record PendingSnapshotPreparation(
+            Future<PlanetChunkSnapshotPreparedStore.Receipt> future,
+            ServerWorld world,
+            PlanetChunkAddress address,
+            String planetName,
+            UUID playerId
     ) {
     }
 

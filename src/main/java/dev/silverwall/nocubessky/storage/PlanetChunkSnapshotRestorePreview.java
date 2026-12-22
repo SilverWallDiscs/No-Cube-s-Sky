@@ -63,16 +63,8 @@ public final class PlanetChunkSnapshotRestorePreview {
             throw new IOException("Snapshot payload metadata or SHA-256 does not match its journal intent.");
         }
 
-        ParsedChunkNbt nbt = parseChunkNbt(compressedNbt);
-        if (nbt.xPos() != record.sourceChunkX() || nbt.zPos() != record.sourceChunkZ()) {
-            throw new IOException("Chunk NBT coordinates do not match the journal source coordinates.");
-        }
-        if (nbt.dataVersion() <= 0) {
-            throw new IOException("Chunk NBT DataVersion must be a positive integer.");
-        }
-        if (nbt.status().isBlank()) {
-            throw new IOException("Chunk NBT Status must not be empty.");
-        }
+        ChunkNbtInfo nbt = inspectCompressedNbt(
+                compressedNbt, record.sourceChunkX(), record.sourceChunkZ());
 
         return new PreviewResult(
                 address,
@@ -86,6 +78,25 @@ public final class PlanetChunkSnapshotRestorePreview {
                 stored.fileBytes(),
                 stored.sha256()
         );
+    }
+
+    /**
+     * Validates a detached compressed chunk NBT payload without reading or mutating archive files.
+     * The bounded parser is shared by the read-only preview and DataFixer preparation pipeline.
+     */
+    public static ChunkNbtInfo inspectCompressedNbt(
+            byte[] compressedNbt, int expectedChunkX, int expectedChunkZ
+    ) throws IOException {
+        Objects.requireNonNull(compressedNbt, "compressedNbt");
+        ParsedChunkNbt parsed = parseChunkNbt(compressedNbt);
+        if (parsed.xPos() != expectedChunkX || parsed.zPos() != expectedChunkZ) {
+            throw new IOException("Chunk NBT coordinates do not match the expected source coordinates.");
+        }
+        if (parsed.dataVersion() <= 0 || parsed.status().isBlank()) {
+            throw new IOException("Chunk NBT DataVersion or Status is invalid.");
+        }
+        return new ChunkNbtInfo(parsed.xPos(), parsed.zPos(), parsed.dataVersion(),
+                parsed.status(), parsed.sections(), parsed.blockEntities());
     }
 
     private static ParsedChunkNbt parseChunkNbt(byte[] compressedNbt) throws IOException {
@@ -244,6 +255,10 @@ public final class PlanetChunkSnapshotRestorePreview {
             }
             bytes -= read;
         }
+    }
+
+    public record ChunkNbtInfo(int xPos, int zPos, int dataVersion, String status,
+                                int sections, int blockEntities) {
     }
 
     private record ParsedChunkNbt(
