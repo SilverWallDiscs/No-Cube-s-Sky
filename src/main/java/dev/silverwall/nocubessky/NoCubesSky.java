@@ -13,7 +13,10 @@ import dev.silverwall.nocubessky.coordinates.OriginTelemetry;
 import dev.silverwall.nocubessky.coordinates.PlanetCoordinateMapper;
 import dev.silverwall.nocubessky.coordinates.FloatingOriginSavedData;
 import dev.silverwall.nocubessky.coordinates.PlanetGridAddress;
+import dev.silverwall.nocubessky.storage.PlanetChunkAddress;
 import dev.silverwall.nocubessky.storage.PlanetChunkManifestSavedData;
+import dev.silverwall.nocubessky.storage.PlanetChunkPayloadStore;
+import dev.silverwall.nocubessky.storage.ServerWorldChunkPayloadCapture;
 import dev.silverwall.nocubessky.coordinates.PlanetLocalPosition;
 import dev.silverwall.nocubessky.planet.PlanetTestCommands;
 import dev.silverwall.nocubessky.universe.ExplorationProgress;
@@ -33,6 +36,7 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
+import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.slf4j.Logger;
@@ -95,6 +99,10 @@ public final class NoCubesSky implements ModInitializer {
                                 .executes(context -> showUniverseDiscoveries(context.getSource()))))
                 .then(CommandManager.literal("storage")
                         .executes(context -> showPlanetChunkStorage(context.getSource()))
+                        .then(CommandManager.literal("snapshot")
+                                .executes(context -> snapshotCurrentPlanetChunk(context.getSource())))
+                        .then(CommandManager.literal("verify")
+                                .executes(context -> verifyCurrentPlanetChunkSnapshot(context.getSource())))
                         .then(CommandManager.literal("register")
                                 .executes(context -> registerCurrentPlanetChunk(context.getSource())))
                         .then(CommandManager.literal("unregister")
@@ -526,6 +534,102 @@ public final class NoCubesSky implements ModInitializer {
                         + " | persisted=true | payload-archive=manual-snapshot"
         ), false);
         return 1;
+    }
+
+    private static PlanetChunkPayloadStore getPlanetChunkPayloadStore(ServerWorld world, UUID universeId) {
+        var archiveRoot = world.getServer().getSavePath(WorldSavePath.ROOT)
+                .resolve("no-cubes-sky")
+                .resolve("planet-chunks");
+        return new PlanetChunkPayloadStore(archiveRoot, universeId);
+    }
+
+    private static PlanetChunkAddress getCurrentPlanetChunkAddress(
+            ServerPlayerEntity player,
+            Universe universe
+    ) {
+        BlockPos position = player.getBlockPos();
+        int chunkX = Math.floorDiv(position.getX(), 16);
+        int chunkZ = Math.floorDiv(position.getZ(), 16);
+        return new PlanetChunkAddress(universe.id(), universe.primaryPlanet().id(), chunkX, chunkZ);
+    }
+
+    private static int snapshotCurrentPlanetChunk(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        try {
+            byte[] compressedNbt = ServerWorldChunkPayloadCapture.capture(
+                    world, address.chunkX(), address.chunkZ()
+            );
+            PlanetChunkPayloadStore.Receipt receipt = getPlanetChunkPayloadStore(world, universe.id()).save(
+                    address,
+                    address.chunkX(),
+                    address.chunkZ(),
+                    System.currentTimeMillis(),
+                    compressedNbt
+            );
+
+            // Register only after the archive file has been written successfully.
+            PlanetChunkManifestSavedData manifest = PlanetChunkManifestSavedData.get(world, universe);
+            boolean newlyRegistered = manifest.register(address.planetId(), address.chunkX(), address.chunkZ());
+            source.sendFeedback(() -> Text.literal(
+                    "Chunk snapshot saved | planet=" + universe.primaryPlanet().name()
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | payload=" + receipt.payloadBytes() + " bytes"
+                            + " | sha256=" + receipt.sha256()
+                            + " | manifest=" + (newlyRegistered ? "registered" : "already-registered")
+                            + " | file=" + receipt.file()
+            ), false);
+            return 1;
+        } catch (IOException | RuntimeException failure) {
+            source.sendError(Text.literal("Chunk snapshot failed: " + failure.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int verifyCurrentPlanetChunkSnapshot(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player == null) {
+            source.sendError(Text.literal("Run this command in-game as a player."));
+            return 0;
+        }
+        if (!requireOverworldStoragePlayer(source, player)) {
+            return 0;
+        }
+
+        ServerWorld world = player.getServerWorld();
+        Universe universe = UniverseSavedData.get(world).universe();
+        PlanetChunkAddress address = getCurrentPlanetChunkAddress(player, universe);
+        try {
+            PlanetChunkPayloadStore.StoredPayload stored =
+                    getPlanetChunkPayloadStore(world, universe.id()).load(address);
+            boolean registered = PlanetChunkManifestSavedData.get(world, universe)
+                    .manifest()
+                    .contains(address.planetId(), address.chunkX(), address.chunkZ());
+
+            source.sendFeedback(() -> Text.literal(
+                    "Chunk snapshot verified | planet=" + universe.primaryPlanet().name()
+                            + " | chunk=(" + address.chunkX() + "," + address.chunkZ() + ")"
+                            + " | payload=" + stored.compressedNbt().length + " bytes"
+                            + " | file=" + stored.fileBytes() + " bytes"
+                            + " | captured-at=" + stored.capturedAtMillis()
+                            + " | sha256=" + stored.sha256()
+                            + " | manifest-registered=" + registered
+            ), false);
+            return 1;
+        } catch (IOException | RuntimeException failure) {
+            source.sendError(Text.literal("Chunk snapshot verification failed: " + failure.getMessage()));
+            return 0;
+        }
     }
 
     private static int registerCurrentPlanetChunk(ServerCommandSource source) {

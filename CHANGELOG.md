@@ -2,6 +2,17 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.16.1] - 2026-12-21
+
+### Fixed
+- Registered `/ncs storage snapshot` and `/ncs storage verify` in the active Brigadier command tree; the archive and serializer existed but these subcommands were not exposed.
+- Connected `snapshot` to capture the player's already-loaded Overworld chunk, archive its compressed native NBT, and register the logical identity only after the archive write succeeds.
+- Connected `verify` to load the archive for the player's current universe/planet/chunk address and report its validated SHA-256, payload size, capture time and manifest status.
+- Added actionable command errors for non-player use, unsupported dimensions, unloaded chunks, missing snapshots and invalid archive files.
+
+### Notes
+- This backward-compatible patch repairs command registration and wiring. It does not restore archived NBT into the live world or replace vanilla chunk saving.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

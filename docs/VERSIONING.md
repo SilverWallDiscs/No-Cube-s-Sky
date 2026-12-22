@@ -16,7 +16,7 @@ While the project is pre-1.0.0:
 
 ## Current version
 
-**0.16.0** — minor release adding manually captured, checksummed compressed chunk-NBT archive snapshots keyed by universe/planet/chunk identity. Automatic chunk lifecycle integration, POI/entity-region capture, archive reload, crash-recovery journaling and live remapping remain pending.
+**0.16.1** — patch release repairing the missing Brigadier registration and runtime wiring for `/ncs storage snapshot` and `/ncs storage verify`. Automatic chunk lifecycle integration, POI/entity-region capture, archive restoration, crash-recovery journaling and live remapping remain pending.
 
 ## Release checklist
 

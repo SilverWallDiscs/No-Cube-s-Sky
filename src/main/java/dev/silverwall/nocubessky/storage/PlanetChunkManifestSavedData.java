@@ -16,7 +16,8 @@ import java.util.UUID;
  * Overworld-persisted manifest of logical planet chunks for one universe.
  *
  * <p>Only stable chunk identities are stored. Runtime Minecraft slots are
- * intentionally rebuilt and chunk payload persistence is not implemented here.</p>
+ * intentionally rebuilt; compressed NBT payloads are maintained by the separate
+ * {@link PlanetChunkPayloadStore} archive.</p>
  */
 public final class PlanetChunkManifestSavedData extends PersistentState {
     private static final String STORAGE_KEY = "no_cubes_sky_planet_chunk_manifest";

@@ -8,7 +8,7 @@ A procedural flat-planet universe for Minecraft: Java Edition.
 - Mod loader: **Fabric**
 - Java: **17**
 - Fabric API: **0.92.13+1.20.1**
-- Version: **0.16.0** (MAJOR.MINOR.PATCH)
+- Version: **0.16.1** (MAJOR.MINOR.PATCH)
 
 All planets are designed as flat, finite, square surfaces. Their terrain and climate fields repeat periodically across both horizontal axes. The long-term design keeps planet identity and local Minecraft coordinates separate and uses one active Minecraft world for interplanetary travel.
 
@@ -24,7 +24,7 @@ Linux/macOS: `./gradlew build`
 
 Windows: `gradlew.bat build`
 
-The distributable mod JAR is created in `build/libs/no-cubes-sky-0.16.0.jar`.
+The distributable mod JAR is created in `build/libs/no-cubes-sky-0.16.1.jar`.
 
 The project uses Gradle 8.7, Fabric Loom 1.6.12 and Yarn `1.20.1+build.10`.
 
@@ -158,9 +158,9 @@ Temporary Minecraft chunk slots are deliberately not saved in this manifest. The
 **Still not implemented:** per-planet chunk payload serialization, block entities, POI, lighting, heightmaps, entities in unloaded chunks, journaled writes, crash recovery or actual chunk remapping.
 
 
-## Compressed planet-chunk payload snapshots (0.16.0)
+## Compressed planet-chunk payload snapshots (0.16.1)
 
-Version 0.16.0 adds a separate archive for compressed native chunk NBT. Run `/ncs storage snapshot` while standing in a loaded Overworld chunk to capture that chunk on the server thread. Minecraft's `ChunkSerializer` produces the NBT payload; the mod writes it outside the vanilla region directory under:
+Version 0.16.1 adds a separate archive for compressed native chunk NBT. Run `/ncs storage snapshot` while standing in a loaded Overworld chunk to capture that chunk on the server thread. Minecraft's `ChunkSerializer` produces the NBT payload; the mod writes it outside the vanilla region directory under:
 
 ```
 <world-save>/no-cubes-sky/planet-chunks/<universe-uuid>/<planet-uuid>/<chunk-x>_<chunk-z>.ncp
