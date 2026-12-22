@@ -2,6 +2,20 @@
 
 All notable changes to No Cube's Sky are documented here.
 
+## [0.20.0] - 2026-12-21
+
+### Added
+- Moved archived chunk payload reads and SHA-256 verification to a dedicated single-thread daemon I/O worker.
+- Kept all logical manifest mutations and the final PersistentStateManager save on the Minecraft server tick thread.
+- Limited recovery to one in-flight payload verification so disk work cannot accumulate without bound.
+- Added orderly cancellation of the pending verification and worker shutdown during SERVER_STOPPING; retained journal records are retried on the next startup.
+- Extracted journal-to-payload validation into a Minecraft-independent verifier with tests for matching payloads, digest mismatch, timestamp mismatch and source-coordinate mismatch.
+- Extended CI to assert the asynchronous recovery worker, lifecycle cancellation and packaged verifier.
+
+### Notes
+- Journal enumeration still occurs during server start. Payload reads and checksum calculation are asynchronous; recovery still reconciles metadata only and does not restore NBT into live chunks or replace vanilla region files.
+
+
 ## [0.19.0] - 2026-12-21
 
 ### Added

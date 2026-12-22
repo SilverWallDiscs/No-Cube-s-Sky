@@ -96,6 +96,10 @@ jobs:
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery$RecoverySession.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery$RecoveryProgress.class'
           jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/RecoveryBatchCursor.class'
+          jar tf "$jar_file" | grep -q 'dev/silverwall/nocubessky/storage/SnapshotPayloadVerifier.class'
+          grep -Fq 'ServerLifecycleEvents.SERVER_STOPPING' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'session.tick()' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
+          grep -Fq 'Executors.newSingleThreadExecutor' src/main/java/dev/silverwall/nocubessky/storage/PlanetChunkSnapshotRecovery.java
           grep -Fq 'ServerLifecycleEvents.SERVER_STARTED' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'ServerTickEvents.END_SERVER_TICK' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java
           grep -Fq 'PlanetChunkSnapshotRecovery.begin' src/main/java/dev/silverwall/nocubessky/NoCubesSky.java

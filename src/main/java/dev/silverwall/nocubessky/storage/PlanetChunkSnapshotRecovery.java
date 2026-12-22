@@ -13,23 +13,27 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Incremental reconciliation of durable chunk snapshot intents with their
  * verified payloads and the Overworld-persisted logical chunk manifest.
  *
  * <p>Journal discovery happens once after the server starts. Payload reads and
- * manifest reconciliation are then processed in bounded batches from the
- * server tick loop, preventing all snapshot payloads from being loaded in a
- * single startup callback.</p>
+ * checksum verification run on a dedicated single-thread I/O worker; verified
+ * results are applied to the persistent manifest on the server tick thread.</p>
  *
  * <p>This recovery deliberately does not deserialize payloads into live chunks
  * or rewrite vanilla region files. It only repairs metadata whose archived
  * payload can be proven to match its retained journal record.</p>
  */
 public final class PlanetChunkSnapshotRecovery {
-    /** Maximum journal payloads verified during one server tick. */
-    public static final int RECORDS_PER_SERVER_TICK = 1;
+    /** Only one payload verification may be in flight for a server. */
+    public static final int MAX_IN_FLIGHT_VERIFICATIONS = 1;
 
     private PlanetChunkSnapshotRecovery() {
     }
@@ -80,6 +84,7 @@ public final class PlanetChunkSnapshotRecovery {
         private final RecoveryBatchCursor<PlanetChunkSnapshotJournal.SnapshotRecord> cursor;
         private final PlanetChunkPayloadStore payloadStore;
         private final PlanetChunkManifestSavedData manifest;
+        private final ExecutorService ioExecutor;
         private final int discoveredRecords;
         private int processedRecords;
         private int reconciledRecords;
@@ -88,6 +93,9 @@ public final class PlanetChunkSnapshotRecovery {
         private boolean manifestChanged;
         private boolean manifestSaved;
         private boolean completed;
+        private boolean cancelled;
+        private Future<?> pendingVerification;
+        private PlanetChunkSnapshotJournal.SnapshotRecord pendingRecord;
 
         private RecoverySession(
                 ServerWorld overworld,
@@ -102,7 +110,15 @@ public final class PlanetChunkSnapshotRecovery {
             this.manifest = Objects.requireNonNull(manifest, "manifest");
             this.discoveredRecords = records.size();
             this.rejectedRecords = initialRejectedRecords;
+            this.ioExecutor = Executors.newSingleThreadExecutor(task -> {
+                Thread worker = new Thread(task, "NoCubesSky-Snapshot-Recovery-IO");
+                worker.setDaemon(true);
+                return worker;
+            });
             this.completed = records.isEmpty();
+            if (this.completed) {
+                this.ioExecutor.shutdown();
+            }
         }
 
         private RecoverySession(int initialRejectedRecords) {
@@ -110,6 +126,7 @@ public final class PlanetChunkSnapshotRecovery {
             this.cursor = new RecoveryBatchCursor<>(List.of());
             this.payloadStore = null;
             this.manifest = null;
+            this.ioExecutor = null;
             this.discoveredRecords = 0;
             this.rejectedRecords = initialRejectedRecords;
             this.completed = true;
@@ -124,64 +141,94 @@ public final class PlanetChunkSnapshotRecovery {
         }
 
         /**
-         * Verifies up to maximumRecords payloads on the server thread.
-         * Call this from END_SERVER_TICK. The manifest is explicitly persisted
-         * once when the final batch completes.
+         * Polls the outstanding I/O task and schedules at most one next payload.
+         * This method must be called from END_SERVER_TICK. It never waits for
+         * disk I/O and persists the manifest once, after all results are applied.
          */
-        public RecoveryProgress processBatch(int maximumRecords) {
-            if (maximumRecords <= 0) {
-                throw new IllegalArgumentException("Recovery batch size must be positive.");
-            }
-            if (completed) {
+        public RecoveryProgress tick() {
+            if (completed || cancelled) {
                 return progress();
             }
 
-            for (PlanetChunkSnapshotJournal.SnapshotRecord record : cursor.nextBatch(maximumRecords)) {
-                processRecord(record);
+            applyCompletedVerification();
+
+            if (pendingVerification == null && !cursor.isComplete()) {
+                PlanetChunkSnapshotJournal.SnapshotRecord nextRecord =
+                        cursor.nextBatch(MAX_IN_FLIGHT_VERIFICATIONS).get(0);
+                pendingRecord = nextRecord;
+                pendingVerification = ioExecutor.submit(
+                        () -> SnapshotPayloadVerifier.verify(payloadStore, nextRecord)
+                );
             }
 
-            if (cursor.isComplete()) {
+            if (cursor.isComplete() && pendingVerification == null) {
                 if (manifestChanged) {
                     overworld.getServer().getOverworld().getPersistentStateManager().save();
                     manifestSaved = true;
                 }
                 completed = true;
+                ioExecutor.shutdown();
             }
+
             return progress();
         }
 
-        private void processRecord(PlanetChunkSnapshotJournal.SnapshotRecord record) {
-            processedRecords++;
-            PlanetChunkAddress address = record.address();
-            try {
-                PlanetChunkPayloadStore.StoredPayload stored = payloadStore.load(address);
-                byte[] payload = stored.compressedNbt();
-                if (!stored.address().equals(address)
-                        || stored.sourceChunkX() != record.sourceChunkX()
-                        || stored.sourceChunkZ() != record.sourceChunkZ()
-                        || stored.capturedAtMillis() != record.capturedAtMillis()
-                        || payload.length != record.payloadBytes()
-                        || !stored.sha256().equals(record.payloadSha256())
-                        || !PlanetChunkSnapshotJournal.sha256Hex(payload).equals(record.payloadSha256())) {
-                    throw new IOException("Archived payload metadata or SHA-256 does not match its journal intent.");
-                }
+        private void applyCompletedVerification() {
+            if (pendingVerification == null || !pendingVerification.isDone()) {
+                return;
+            }
 
+            PlanetChunkSnapshotJournal.SnapshotRecord verifiedRecord = pendingRecord;
+            try {
+                pendingVerification.get();
+                PlanetChunkAddress address = verifiedRecord.address();
                 if (manifest.register(address.planetId(), address.chunkX(), address.chunkZ())) {
                     reconciledRecords++;
                     manifestChanged = true;
                 } else {
                     alreadyConsistentRecords++;
                 }
-            } catch (IOException | RuntimeException invalidSnapshot) {
+                processedRecords++;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(
+                        "Interrupted while collecting a completed snapshot verification.",
+                        interrupted
+                );
+            } catch (ExecutionException | CancellationException verificationFailure) {
+                processedRecords++;
                 rejectedRecords++;
+                Throwable cause = verificationFailure instanceof ExecutionException
+                        ? verificationFailure.getCause()
+                        : verificationFailure;
                 NoCubesSky.LOGGER.warn(
                         "Skipping unrecoverable chunk snapshot journal for planet={} chunk=({},{}): {}",
-                        address.planetId(),
-                        address.chunkX(),
-                        address.chunkZ(),
-                        invalidSnapshot.getMessage()
+                        verifiedRecord.address().planetId(),
+                        verifiedRecord.address().chunkX(),
+                        verifiedRecord.address().chunkZ(),
+                        cause == null ? verificationFailure.getMessage() : cause.getMessage()
                 );
+            } finally {
+                pendingVerification = null;
+                pendingRecord = null;
             }
+        }
+
+        /**
+         * Cancels outstanding disk work during server shutdown. Journals remain
+         * untouched, so an incomplete session is safely retried next startup.
+         */
+        public void cancel() {
+            if (completed || cancelled) {
+                return;
+            }
+            cancelled = true;
+            if (pendingVerification != null) {
+                pendingVerification.cancel(true);
+                pendingVerification = null;
+                pendingRecord = null;
+            }
+            ioExecutor.shutdownNow();
         }
 
         public RecoveryProgress progress() {
@@ -192,12 +239,17 @@ public final class PlanetChunkSnapshotRecovery {
                     alreadyConsistentRecords,
                     rejectedRecords,
                     completed,
-                    manifestSaved
+                    manifestSaved,
+                    pendingVerification != null
             );
         }
 
         public boolean isComplete() {
             return completed;
+        }
+
+        public boolean isCancelled() {
+            return cancelled;
         }
     }
 
@@ -208,7 +260,8 @@ public final class PlanetChunkSnapshotRecovery {
             int alreadyConsistentRecords,
             int rejectedRecords,
             boolean complete,
-            boolean manifestSaved
+            boolean manifestSaved,
+            boolean verificationInFlight
     ) {
         public RecoveryProgress {
             if (discoveredRecords < 0 || processedRecords < 0

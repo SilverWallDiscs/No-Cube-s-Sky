@@ -3,7 +3,7 @@
 > **Visión:** transformar Minecraft Java en la base de un universo voxel explorable formado por planetas completamente planos, cuadrados y finitos, con bordes conectados, generación procedural propia, atmósferas y órbitas, sistemas solares y galaxias. El jugador viajará entre todos esos lugares sin cambiar de dimensión durante el viaje.
 
 **Estado inicial:** el repositorio comenzó vacío.  
-**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
+**Estado actual del proyecto:** base Fabric implementada; Fase 1 aún pendiente de pruebas de arranque manuales. Prototipos de bordes, relieve y clima periódicos, `BiomeSource`, `ChunkGenerator` y preset nativo disponibles en `0.5.0`; modelo persistente de universo en `0.6.0`, semilla enlazada con worldgen en `0.7.1`, coordenadas universales/locales y sector/región en `0.8.0`, diario de descubrimientos en `0.9.0`, transformaciones y preview de origen flotante en `0.10.0`, marco lógico persistente y telemetría en `0.11.0`, planes transaccionales en `0.12.0`, captura de entidades activas en `0.13.0`, identidad estable e índice de slots de chunks en `0.14.0`, manifiesto persistente de chunks lógicos en `0.15.0`, y archivo manual de snapshots NBT comprimidos con SHA-256 en `0.16.0`, reparación de comandos en `0.16.1` y journal write-ahead con recuperación manual de manifiestos en `0.17.0` y escaneo/reconciliación automática de journals al arranque en `0.18.0`, más verificación incremental por lotes de un snapshot por tick en `0.19.0` y lectura/verificación asíncrona de payloads con un trabajador de disco en `0.20.0`. La integración automática con carga/descarga de chunks, POI, almacenamiento de entidades, restauración del NBT y recentrado físico siguen pendientes.  
 **Regla de progreso:** una fase solo se cierra cuando existe una build descargable, pruebas satisfactorias y CI aprobado. Compilar no es suficiente.
 
 ---
@@ -1002,3 +1002,18 @@ Las galaxias, la vida alienígena, las naves avanzadas y las estaciones orbitale
 - [ ] Medir el impacto de la recuperación sobre TPS con un conjunto grande de snapshots.
 
 **Límite de 0.19.0:** la enumeración de nombres de journals sigue ocurriendo al iniciar, pero la carga y verificación de payloads se distribuye a razón de un registro por tick. La operación solo repara el manifiesto; no restaura NBT en chunks activos, no reemplaza archivos region vanilla y no incluye POI ni datos de entidades. La fase permanece abierta hasta completar pruebas manuales y de rendimiento.
+
+### Fase 4 — Verificación asíncrona de snapshots (0.20.0)
+
+- [x] Mover la lectura de payloads y el cálculo de SHA-256 a un trabajador de disco dedicado.
+- [x] Limitar a una sola verificación en vuelo para mantener una cola acotada.
+- [x] Mantener la aplicación de registros al manifiesto y el guardado de PersistentStateManager en el hilo del servidor.
+- [x] Evitar esperas activas: cada tick solo consulta si el trabajo anterior terminó y agenda el siguiente registro.
+- [x] Cancelar el trabajo pendiente y cerrar el ejecutor al apagar el servidor; los journals retenidos permiten reintentar en el siguiente inicio.
+- [x] Extraer el comparador journal/payload a una clase sin dependencias de Minecraft y probar digest, timestamp, coordenadas de origen y caso válido.
+- [ ] Comprobar en un mundo real que los payloads se verifican mientras el servidor sigue atendiendo jugadores y ticks.
+- [ ] Apagar el servidor durante una verificación y confirmar que la siguiente sesión vuelve a procesar el journal sin pérdida ni duplicados.
+- [ ] Medir TPS y tiempo total de recuperación con varios snapshots grandes.
+
+**Límite de 0.20.0:** solo las lecturas de payload y su validación se ejecutan en el trabajador. La enumeración inicial de journals y la actualización/guardado del manifiesto siguen en el hilo del servidor. No se restaura NBT en chunks activos ni se sustituyen los archivos region vanilla. La fase permanece abierta hasta pruebas manuales y mediciones.
+

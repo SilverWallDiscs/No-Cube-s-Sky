@@ -70,9 +70,9 @@ public final class NoCubesSky implements ModInitializer {
                     logSnapshotRecoveryFinished(progress);
                 } else {
                     LOGGER.info(
-                            "Queued incremental chunk snapshot recovery | discovered={} | records-per-tick={}",
+                            "Queued asynchronous chunk snapshot recovery | discovered={} | max-in-flight={}",
                             progress.discoveredRecords(),
-                            PlanetChunkSnapshotRecovery.RECORDS_PER_SERVER_TICK
+                            PlanetChunkSnapshotRecovery.MAX_IN_FLIGHT_VERIFICATIONS
                     );
                 }
             } catch (IOException | RuntimeException failure) {
@@ -84,6 +84,7 @@ public final class NoCubesSky implements ModInitializer {
                 );
             }
         });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> cancelStartupSnapshotRecovery());
         String version = getVersion();
         SemanticVersion.parse(version);
         LOGGER.info("No Cube's Sky {} initialized for Minecraft 1.20.1.", version);
@@ -100,20 +101,27 @@ public final class NoCubesSky implements ModInitializer {
             return;
         }
         try {
-            PlanetChunkSnapshotRecovery.RecoveryProgress progress = session.processBatch(
-                    PlanetChunkSnapshotRecovery.RECORDS_PER_SERVER_TICK
-            );
+            PlanetChunkSnapshotRecovery.RecoveryProgress progress = session.tick();
             if (progress.complete()) {
                 logSnapshotRecoveryFinished(progress);
                 startupSnapshotRecovery = null;
             }
         } catch (RuntimeException failure) {
+            session.cancel();
             startupSnapshotRecovery = null;
             LOGGER.error(
                     "Incremental snapshot recovery stopped. Unprocessed journal records will be retried "
                             + "on the next server start.",
                     failure
             );
+        }
+    }
+
+    private static void cancelStartupSnapshotRecovery() {
+        PlanetChunkSnapshotRecovery.RecoverySession session = startupSnapshotRecovery;
+        startupSnapshotRecovery = null;
+        if (session != null) {
+            session.cancel();
         }
     }
 
@@ -125,13 +133,14 @@ public final class NoCubesSky implements ModInitializer {
         }
         LOGGER.info(
                 "Automatic chunk snapshot recovery finished | discovered={} | processed={} | reconciled={} "
-                        + "| already-consistent={} | rejected={} | manifest-saved={}",
+                        + "| already-consistent={} | rejected={} | manifest-saved={} | io-in-flight={}",
                 progress.discoveredRecords(),
                 progress.processedRecords(),
                 progress.reconciledRecords(),
                 progress.alreadyConsistentRecords(),
                 progress.rejectedRecords(),
-                progress.manifestSaved()
+                progress.manifestSaved(),
+                progress.verificationInFlight()
         );
     }
 
